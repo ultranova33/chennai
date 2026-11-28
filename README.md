@@ -22,6 +22,21 @@ Built with Next.js 16, React 19, Tailwind v4 and MapLibre. No backend, no API ke
 - **Auto-rickshaw transition**: 5 seconds on the first visit, about 1.5 seconds between pages, with a smoke trail.
 - **Anna / Akka** in the bottom-right corner, with page-specific speech bubbles and a chat drawer.
 
+## Festive themes
+
+The whole site dresses up for **Margazhi, Christmas, New Year and Pongal**. Each theme switches on a week before the festival, stays through it and switches off two days after:
+
+| | Window (2026–27) | What changes |
+|---|---|---|
+| Margazhi | from Dec 9, and Jan 4–6 between festivals | rani-pink and marigold palette, kolam and music-note ornaments, falling petals, "Sabha hopping" and "Kolam walk" moods |
+| Christmas | Dec 17–27 | red and holly palette, swinging star lanterns, falling stars, "Church trail" and "Plum cake run" moods |
+| New Year | Dec 28–Jan 3 | indigo and gold palette, firework bursts, confetti, "Countdown by the sea" and "First show" moods |
+| Pongal | Jan 7–19 | turmeric and sugarcane palette, sugarcane and pongal pot, "Pongalo pongal" and "Village heritage day" moods |
+
+Each one also adds a festival banner with a "plan a day" button, gives Anna/Akka a festive prop and greeting, and changes the intro greeting. Anna/Akka can answer questions like "what to do on Christmas" or "Pongal in Chennai" all year round. Dates live in `src/lib/festival.ts` (Tamil-calendar dates shift by a day some years, so check them each December).
+
+**Preview any theme:** add `?festival=margazhi`, `christmas`, `newyear` or `pongal` to the URL (`?festival=none` turns it off for that tab).
+
 ## Anna & Akka (the chatbot)
 
 A deterministic, rule-based engine (`src/lib/chat/engine.ts`) grounded only in the curated dataset. It doesn't use an LLM, so it costs nothing, answers instantly, and never invents a place.
@@ -33,6 +48,7 @@ A deterministic, rule-based engine (`src/lib/chat/engine.ts`) grounded only in t
 - **Day-out planner:** "akka bore adikudhu" → asks *who's coming → what's the vibe → when*, then builds a morning-to-night plan. Every stop is open at its time slot, stops are kept close together, closed spots are named, and you can ask for "Another plan", "Change the vibe" or "Family version".
 - **Film stars:** neighbourhood-level answers only ("widely reported to live in Poes Garden"), never a street or a pin, followed by a fan trail of the star's shooting spots and FDFS theatres.
 - **Commands:** "night mode", "talk to Anna".
+- **Share a plan:** every day plan has a share button. The link opens the same plan in the chat.
 
 Ranking uses a Bayesian rating (`v/(v+m)·R + m/(v+m)·C`), whether the spot is open now (IST), a Night-mode boost, and distance when location is shared.
 
@@ -45,11 +61,18 @@ An old printed field guide on aged parchment: letterpress rules, riso-misprint h
 
 The full design and architecture notes live in [`CLAUDE.md`](CLAUDE.md).
 
+## For visitors
+
+- **Directions** on every card and map pin open Google Maps by name and area, so they land on the real venue even where a pin is approximate.
+- **Something wrong? / Suggest a place** links open a pre-filled GitHub issue (swap `FEEDBACK_BASE` in `src/lib/links.ts` for a Google Form any time).
+- Link previews (Reddit, WhatsApp) use the generated card at `/opengraph-image`; the tab icon is the auto.
+- Vercel Analytics counts page views (no cookies) once deployed.
+
 ## Data
 
 `src/data/places.ts` holds 108 curated spots from the project's master directory: food, film locations, theatres, culture, must-visits and gems. It covers hours (IST slots), closed days, ratings and review counts, dishes and films, and etiquette notes. `src/data/moods.ts` maps moods to hours of the day and matching spots.
 
-> **Before launch:** coordinates are **hand-placed approximations** (usually within a couple of hundred metres). Spots without a specific address (citywide chains, generic late-night joints) have no pin. Ratings are representative baseline figures. Verify hours, closures and ticket prices before going live.
+> **Before launch:** 29 pins were corrected against OpenStreetMap (Nov 2026). The rest are **hand-placed approximations** (usually within a couple of hundred metres). Spots without a specific address (citywide chains, generic late-night joints) have no pin. Ratings are representative baseline figures. Verify hours, closures and ticket prices before going live.
 
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, with tiles by [OpenFreeMap](https://openfreemap.org).
 

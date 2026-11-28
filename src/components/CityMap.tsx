@@ -8,7 +8,8 @@ import "maplibre-gl/dist/maplibre-gl.css";
 import { layersOf, placeById, places, type Layer, type Place } from "@/data/places";
 import { buildMapStyle, PIN, type PinProps } from "@/lib/mapStyle";
 import { useLang, useTheme, type Lang } from "@/lib/prefs";
-import { openState } from "@/lib/time";
+import { istNow, openState, type Day, type IstNow } from "@/lib/time";
+import { directionsHref, fixHref } from "@/lib/links";
 
 const CHENNAI: [number, number] = [80.2707, 13.0827];
 
@@ -18,8 +19,18 @@ setWorkerUrl("/maplibre-gl-worker.mjs");
 const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
 const kfmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
 
-function popupHtml(p: Place, lang: Lang, ink: string) {
-  const st = openState(p.hours, p.closed);
+const DAY_NAME: Record<Day, string> = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
+const clock = (m: number) => `${Math.floor(m / 60) % 12 || 12}${m % 60 ? ":" + String(m % 60).padStart(2, "0") : ""} ${Math.floor(m / 60) % 24 < 12 ? "AM" : "PM"}`;
+
+/** "?when=mon-780" → the planned day/time; null means "right now". */
+function parseWhen(v: string | null): IstNow | null {
+  const m = v?.match(/^(sun|mon|tue|wed|thu|fri|sat)-(d{1,4})$/);
+  return m ? { day: m[1] as Day, minutes: Number(m[2]) } : null;
+}
+
+function popupHtml(p: Place, lang: Lang, ink: string, when: IstNow | null) {
+  const st0 = openState(p.hours, p.closed, when ?? istNow());
+  const st = st0 && when ? { ...st0, label: `${DAY_NAME[when.day]} ${clock(when.minutes)}: ${st0.label.replace(/ today$/, "")}` } : st0;
   const name = (lang === "ta" && p.name.ta) || p.name.en;
   const status = st
     ? `<span style="display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:${st.open ? "var(--leaf)" : "var(--brick)"};color:var(--paper-3)">${esc(st.label)}</span>`
@@ -33,7 +44,11 @@ function popupHtml(p: Place, lang: Lang, ink: string) {
     <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:${ink};font-weight:700">
       <span style="width:8px;height:8px;border-radius:99px;background:${ink}"></span>${esc(p.sub)} · ${esc(p.area)}</div>
     <div style="font-family:var(--font-big-shoulders);font-weight:800;font-size:21px;letter-spacing:.03em;text-transform:uppercase;line-height:1;margin:5px 0 7px">${esc(name)}</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${status}${rating}</div>${items}${note}</div>`;
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${status}${rating}</div>${items}${note}
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:8px;border-top:1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent)">
+      <a href="${esc(fixHref(p))}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--ink-soft)">Something wrong?</a>
+      <a href="${esc(directionsHref(p))}" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-big-shoulders);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:13px;color:var(--ink)">Directions ↗</a>
+    </div></div>`;
 }
 
 export default function CityMap() {
@@ -45,12 +60,13 @@ export default function CityMap() {
   const params = useSearchParams();
   const focus = params.get("place");
   const layer = params.get("layer") as Layer | null;
+  const when = parseWhen(params.get("when"));
 
   // Latest values for the once-bound map event handlers
-  const live = useRef({ theme, lang });
+  const live = useRef({ theme, lang, when });
   useEffect(() => {
-    live.current = { theme, lang };
-  }, [theme, lang]);
+    live.current = { theme, lang, when };
+  }, [theme, lang, when]);
 
   const pins = useMemo<FeatureCollection<Point, PinProps>>(
     () => ({
@@ -73,7 +89,7 @@ export default function CityMap() {
     const ink = PIN[live.current.theme][layersOf(p)[0]];
     popup.current = new Popup({ offset: 14, closeButton: true, maxWidth: "280px", focusAfterOpen: false })
       .setLngLat(p.coords)
-      .setHTML(popupHtml(p, live.current.lang, ink))
+      .setHTML(popupHtml(p, live.current.lang, ink, live.current.when))
       .addTo(m);
   });
 
@@ -130,9 +146,11 @@ export default function CityMap() {
     const m = map.current;
     const p = focus ? placeById(focus) : undefined;
     if (!m || !p?.coords) return;
+    // Arriving from a dashboard card or chat: bring the map into view before it flies
+    window.setTimeout(() => document.getElementById("city-map")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
     m.flyTo({ center: p.coords, zoom: Math.max(m.getZoom(), 15), speed: 1.1, essential: true });
     m.once("moveend", () => openRef.current(p));
-  }, [focus]);
+  }, [focus, params]);
 
   // Close an open card when the language changes (it re-opens in the new language on next tap)
   useEffect(() => {

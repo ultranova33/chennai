@@ -1,11 +1,12 @@
 import { bayes, layersOf, places, STARS, type Layer, type Place } from "@/data/places";
 import { MOODS } from "@/data/moods";
+import { FESTIVALS, type FestivalTheme } from "@/data/festivals";
 import type { Persona } from "@/lib/mascot";
 import type { Theme } from "@/lib/prefs";
 import { DAYS, isLateNight, istNow, openState, type Day, type IstNow } from "@/lib/time";
 
 /**
- * Anna/Akka brain — deterministic, no LLM, grounded only in src/data.
+ * Anna/Akka brain: deterministic, no LLM, grounded only in src/data.
  *
  *   message → normalise → commands / small talk
  *           → extract entities  (place names, dishes, kinds, moods, areas, films, modifiers)
@@ -40,12 +41,12 @@ export type Group = "friends" | "family" | "couple" | "solo";
 export type PlanSpec = { day: Day; isToday: boolean; group: Group; size?: number; age?: number; interests: Interest[]; seed: number };
 export type PlanDraft = { group?: Group; size?: number; age?: number; day?: Day; isToday?: boolean; dayKnown: boolean; interests?: Interest[]; asking: "group" | "interests" | "day" };
 
-export type Card = { id: string; name: string; area: string; status?: string; open?: boolean; rating?: number; line: string; km?: number; pinned: boolean; slot?: string };
+export type Card = { id: string; name: string; area: string; status?: string; open?: boolean; rating?: number; line: string; km?: number; pinned: boolean; slot?: string; when?: { day: Day; minutes: number } };
 export type ChatAction = { kind: "map"; placeId: string; label: string } | { kind: "link"; href: string; label: string };
 export type ChatEffect =
   | { kind: "theme"; value: Theme }
   | { kind: "persona"; value: Persona }
-  | { kind: "focus"; placeId: string }
+  | { kind: "focus"; placeId: string; when?: { day: Day; minutes: number } }
   | { kind: "layer"; value: Layer | null };
 export type BotReply = {
   text: string;
@@ -204,7 +205,7 @@ function extract(text: string): Extract {
   }
   const films = FILMS.filter((f) => has(text, f.key) && !NAMES.some((n) => n.key === f.key));
   const dishes = Object.entries(DISHES).filter(([, w]) => hasAny(rest, w)).map(([k]) => k);
-  // "ghee roast" also contains "roast" etc. — drop generic dosa when the specific one matched
+  // "ghee roast" also contains "roast" etc., drop generic dosa when the specific one matched
   if (dishes.includes("ghee roast")) dishes.splice(dishes.indexOf("dosa"), dishes.includes("dosa") ? 1 : 0);
   // A full mood label ("Heritage tiffin") wins over loose word matches ("heritage")
   const exactMood = MOODS.find((m) => has(text, norm(m.en).trim()));
@@ -304,6 +305,27 @@ export function respond(input: string, ctx: Ctx): BotReply {
 
   if (!words.length) return { text: `Sollu ${v.buddy}, what are you in the mood for?`, chips: STARTER_CHIPS };
 
+  // 0. A plan someone shared (/?plan=id.slot~id.slot)
+  if (/^shared plan:/i.test(input.trim())) {
+    const parts = input.trim().slice("shared plan:".length).trim().split("~");
+    const cards = parts
+      .map((part) => {
+        const [id, slot] = part.split(".");
+        const p = places.find((x) => x.id === id);
+        const c: Card | null = p ? { ...card(p, now), slot: decodeURIComponent(slot ?? "") || undefined } : null;
+        return c;
+      })
+      .filter((c): c is Card => c !== null);
+    if (!cards.length) return { text: `That plan link looks broken, ${v.buddy}. Want me to make a fresh one?`, chips: ["Plan a day out"] };
+    const first = cards.find((c) => c.pinned);
+    return {
+      text: `Here's the plan someone shared with you, ${v.buddy}. Tap any stop to see it on the map.`,
+      cards,
+      effects: first ? [{ kind: "focus", placeId: first.id }] : [],
+      chips: ["Make me my own plan", "Midnight biryani"],
+    };
+  }
+
   // 1. Commands
   const modeWord = /\b(mode|theme|switch|turn|change)\b/.test(text);
   if (modeWord && /\b(night|iravu|dark)\b/.test(text))
@@ -325,6 +347,10 @@ export function respond(input: string, ctx: Ctx): BotReply {
       text: `Ask me like a friend: "ghee roast in Mylapore", "midnight biryani near me", "quiet place to read", "where was Vikram shot", "Kapali dress code". Add "open now", "veg" or "near me" any time.`,
       chips: STARTER_CHIPS,
     };
+
+  // 2a. Festivals (works any time of year): what it's like here + where to go
+  const festival = Object.values(FESTIVALS).find((fe) => fe.words.some((w) => has(text, w)));
+  if (festival) return festivalReply(festival, now, v.buddy);
 
   // 2b. Film stars: never a private home; offer a fan trail instead
   const star = STARS.find((st) => st.aliases.some((a) => has(text, a)));
@@ -835,9 +861,27 @@ function maybePlan(text: string, ctx: Ctx, now: IstNow, v: (typeof V)[Persona]):
 
   return {
     text: `${when} plan for ${who}${vibe}.${young}${skip} Tap any stop to see it on the map.`,
-    cards: plan.picks.map(({ p, label, at }) => ({ ...card(p, { day: plan.day, minutes: at }), slot: label })),
-    effects: [{ kind: "focus", placeId: plan.picks[0].p.id }],
+    cards: plan.picks.map(({ p, label, at }) => ({ ...card(p, { day: plan.day, minutes: at }), slot: label, when: { day: plan.day, minutes: at } })),
+    effects: [{ kind: "focus", placeId: plan.picks[0].p.id, when: { day: plan.day, minutes: plan.picks[0].at } }],
     chips: ["Another plan", "Change the vibe", spec.group === "family" ? "Friends version" : "Family version"],
     query: { ...emptyQuery(), plan: { ...spec, day: plan.day, isToday: plan.isToday } },
+  };
+}
+
+
+/* ───────────── Festivals ───────────── */
+
+function festivalReply(fe: FestivalTheme, now: IstNow, buddy: string): BotReply {
+  const moods = MOODS.filter((m) => m.festival === fe.id);
+  const seen = new Set<string>();
+  const picks = moods
+    .flatMap((m) => places.filter((p) => p.coords && m.match(p)).sort((a, b) => bayes(b) - bayes(a)).slice(0, 2))
+    .filter((p) => (seen.has(p.id) ? false : (seen.add(p.id), true)))
+    .slice(0, 5);
+  return {
+    text: `${fe.chatIntro} Here's where I'd go, ${buddy}:`,
+    cards: picks.map((p) => card(p, now)),
+    effects: picks[0] ? [{ kind: "focus", placeId: picks[0].id }] : [],
+    chips: [...moods.map((m) => m.en), "Plan a day out"].slice(0, 4),
   };
 }

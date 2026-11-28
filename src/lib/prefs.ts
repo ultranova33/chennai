@@ -40,7 +40,7 @@ function write(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {
-    /* private mode — still applies for this page */
+    /* private mode, still applies for this page */
   }
 }
 

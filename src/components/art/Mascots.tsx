@@ -5,7 +5,7 @@ type Props = { className?: string; crop?: "full" | "head"; wave?: boolean };
 const VB = { full: "0 0 120 210", head: "36 12 48 48" } as const;
 const o = { stroke: A.ink, strokeWidth: 1.8, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 
-/** Anna — young local in a crisp white shirt and gold-bordered veshti. */
+/** Anna: young local in a crisp white shirt and gold-bordered veshti. */
 export function Anna({ className, crop = "full", wave = false }: Props) {
   return (
     <svg viewBox={VB[crop]} className={className} aria-hidden="true">
@@ -55,7 +55,7 @@ export function Anna({ className, crop = "full", wave = false }: Props) {
   );
 }
 
-/** Akka — young local in a rani-pink Kanjeevaram with a peacock border and jasmine in her braid. */
+/** Akka: young local in a rani-pink Kanjeevaram with a peacock border and jasmine in her braid. */
 export function Akka({ className, crop = "full", wave = false }: Props) {
   return (
     <svg viewBox={VB[crop]} className={className} aria-hidden="true">

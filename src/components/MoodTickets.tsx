@@ -6,10 +6,11 @@ import { places } from "@/data/places";
 import { openChat } from "@/lib/mascot";
 import { useLang } from "@/lib/prefs";
 import { inWindow, istNow, openState } from "@/lib/time";
+import { getFestival } from "@/lib/festival";
 
 const SHOW = 4;
 
-type Pick = { mood: Mood; open: number; label: string };
+type Pick = { mood: Mood; open: number; label: string; festive?: boolean };
 
 const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 || h === 24 ? "AM" : "PM"}`;
 
@@ -23,7 +24,9 @@ const hourLabel = (h: number) => `${h % 12 || 12} ${h < 12 || h === 24 ? "AM" : 
 function choose(): Pick[] {
   const now = istNow();
   const hour = Math.floor(now.minutes / 60);
-  const all = MOODS.map((mood) => {
+  const fest = getFestival();
+  const festive = fest ? MOODS.filter((m) => m.festival === fest.id) : [];
+  const all = MOODS.filter((m) => !m.festival).map((mood) => {
     const open = places.filter(mood.match).filter((p) => openState(p.hours, p.closed, now)?.open).length;
     return { mood, open, fits: inWindow(hour, mood.hours), r: Math.random() * (1 + Math.log2(1 + open)) };
   });
@@ -33,10 +36,17 @@ function choose(): Pick[] {
   const startsIn = (m: Mood) => Math.min(...m.hours.map(([a]) => (a - hour + 24) % 24 || 24));
   const tier3 = all.filter((x) => x.open === 0).sort((a, b) => startsIn(a.mood) - startsIn(b.mood) || byLuck(a, b));
 
-  return [...tier1, ...tier2, ...tier3].slice(0, SHOW).map(({ mood, open }) => {
+  // Festival moods lead while the theme is on (two of them, shuffled)
+  const festPicks: Pick[] = festive
+    .map((mood) => ({ mood, open: places.filter(mood.match).filter((p) => openState(p.hours, p.closed, now)?.open).length, r: Math.random() }))
+    .sort((a, b) => b.r - a.r)
+    .slice(0, 2)
+    .map(({ mood, open }) => ({ mood, open, festive: true, label: open > 0 ? `Festival pick · ${open} open now` : "Festival pick" }));
+
+  return [...festPicks, ...[...tier1, ...tier2, ...tier3].slice(0, SHOW - festPicks.length).map(({ mood, open }) => {
     const nextStart = mood.hours.map(([a]) => a).sort((a, b) => ((a - hour + 24) % 24) - ((b - hour + 24) % 24))[0];
     return { mood, open, label: open > 0 ? `${open} open now` : `Plan ahead · from ${hourLabel(nextStart)}` };
-  });
+  })];
 }
 
 // Chosen once per page load (a refresh reshuffles); the server renders placeholders.

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { setLang, setThemePref, useLang, useThemePref, type ThemePref } from "@/lib/prefs";
 import { useT, type DictKey } from "@/lib/i18n";
+import { FestiveOrnaments } from "./Festive";
 
 const NAV: { href: string; key: DictKey }[] = [
   { href: "/", key: "home" },
@@ -93,7 +94,8 @@ export default function Header() {
         </div>
 
         {/* Wordmark: never machine-translated */}
-        <Link href="/" translate="no" aria-label="Chennai, home" className="col-span-2 md:col-span-1 order-last md:order-none flex flex-col items-center text-center">
+        <Link href="/" translate="no" aria-label="Chennai, home" className="relative col-span-2 md:col-span-1 order-last md:order-none flex flex-col items-center text-center">
+          <FestiveOrnaments />
           <span className="keep-tracking font-display font-extrabold text-ink text-[3.4rem] md:text-[5.6rem] tracking-[0.08em] leading-[0.85] misprint pl-[0.08em]">
             CHENNAI
           </span>

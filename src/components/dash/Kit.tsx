@@ -8,6 +8,7 @@ import { useLang } from "@/lib/prefs";
 import { useT } from "@/lib/i18n";
 import { openState, type IstNow } from "@/lib/time";
 import { km, type LatLng } from "@/lib/chat/engine";
+import { directionsHref, fixHref } from "@/lib/links";
 
 export const LAYER_INK: Record<Layer, string> = {
   "must-visit": "var(--mayil)",
@@ -197,18 +198,25 @@ export function PlaceCard({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-2 px-4 py-2.5 border-t-[1.5px] border-dashed border-ink/25">
-        <span className="text-[12px] text-ink-soft">{p.hoursText.length < 34 ? p.hoursText : ""}</span>
-        {p.coords ? (
-          <Link
-            href={`${mapHref({ place: p.id })}`}
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t-[1.5px] border-dashed border-ink/25">
+        <a href={fixHref(p)} target="_blank" rel="noopener noreferrer" className="text-[12px] text-ink-soft underline-offset-4 hover:underline hover:text-ink">
+          {t("suggestFix")}
+        </a>
+        <span className="flex items-center gap-4">
+          <a
+            href={directionsHref(p)}
+            target="_blank"
+            rel="noopener noreferrer"
             className="shrink-0 font-display font-extrabold uppercase tracking-[0.12em] text-[13px] hover:text-brick"
           >
-            {t("viewOnMap")} →
-          </Link>
-        ) : (
-          <span className="text-[12px] italic text-ink-soft">No pin yet</span>
-        )}
+            {t("directions")} ↗
+          </a>
+          {p.coords && (
+            <Link href={mapHref({ place: p.id })} className="shrink-0 font-display font-extrabold uppercase tracking-[0.12em] text-[13px] hover:text-brick">
+              {t("viewOnMap")} →
+            </Link>
+          )}
+        </span>
       </div>
     </article>
   );

@@ -7,7 +7,7 @@ import { translate, type DictKey } from "@/lib/i18n";
 
 /**
  * A printed stamp used as a doorway into a dashboard.
- * Each stamp has its own ink field (India Post style) — same inks in Day and Night.
+ * Each stamp has its own ink field (India Post style), same inks in Day and Night.
  */
 export default function StampTile({
   href,

@@ -1,6 +1,7 @@
 "use client";
 
 import { useT } from "@/lib/i18n";
+import { fixHref } from "@/lib/links";
 
 /** Small translated section heads used on the (server) home page. */
 export function SectionHead({ title, sub, script }: { title: "doorways" | "moodTitle" | "mapTitle" | "rightNow"; sub?: "moodSub" | "mapHint"; script?: boolean }) {
@@ -18,5 +19,15 @@ export function SectionHead({ title, sub, script }: { title: "doorways" | "moodT
 
 export function FooterLine() {
   const t = useT();
-  return <span>{t("footerLine")}</span>;
+  return (
+    <span className="flex flex-col gap-1.5">
+      <span>{t("footerLine")}</span>
+      <span className="normal-case tracking-normal font-body text-[12px]">
+        {t("disclaimer")}{" "}
+        <a href={fixHref()} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">
+          {t("suggestPlace")}
+        </a>
+      </span>
+    </span>
+  );
 }

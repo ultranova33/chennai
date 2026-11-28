@@ -9,7 +9,7 @@ type Props = { className?: string };
 const svg = (className?: string) => ({ viewBox: "0 0 120 150", className, "aria-hidden": true as const });
 const line = { stroke: LINE, strokeWidth: SW, strokeLinejoin: "round" as const, strokeLinecap: "round" as const };
 
-/** Must-visit — painted gopuram */
+/** Must-visit: painted gopuram */
 export function Gopuram({ className }: Props) {
   const tiers = [A.indigo, A.rani, A.mayil, A.turmeric, A.brick];
   const figs = [A.turmeric, A.mayilLt, A.cream, A.rani, A.zariLt];
@@ -51,7 +51,7 @@ export function Gopuram({ className }: Props) {
   );
 }
 
-/** Food — banana-leaf meal (saapadu) */
+/** Food: banana-leaf meal (saapadu) */
 export function BananaLeafMeal({ className }: Props) {
   const veins = [24, 36, 48, 60, 72, 84, 96, 108, 120];
   return (
@@ -83,7 +83,7 @@ export function BananaLeafMeal({ className }: Props) {
   );
 }
 
-/** Culture — brass kuthuvilakku with jasmine */
+/** Culture: brass kuthuvilakku with jasmine */
 export function Kuthuvilakku({ className }: Props) {
   return (
     <svg {...svg(className)}>
@@ -127,7 +127,7 @@ export function Kuthuvilakku({ className }: Props) {
   );
 }
 
-/** Hidden gems — old Madras house door with a kolam at the threshold */
+/** Hidden gems: old Madras house door with a kolam at the threshold */
 export function HeritageDoor({ className }: Props) {
   return (
     <svg {...svg(className)}>
@@ -163,7 +163,7 @@ export function HeritageDoor({ className }: Props) {
   );
 }
 
-/** Cinema — film reel and a single-screen ticket */
+/** Cinema: film reel and a single-screen ticket */
 export function CinemaReel({ className }: Props) {
   return (
     <svg {...svg(className)}>

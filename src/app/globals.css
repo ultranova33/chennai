@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
-  "Madras Almanac" palette — every colour is a Chennai material:
+  "Madras Almanac" palette: every colour is a Chennai material.
   parchment, sepia ink, Madras brick / kumkum, manjal (turmeric), mayil (peacock) teal from
   Kanjeevaram silk, rani pink, Madras-check indigo, banana leaf, zari gold.
   Night = "Marina midnight": indigo paper, jasmine ink, sodium-lamp gold.
@@ -366,3 +366,120 @@ html[data-theme="night"] .puff {
 
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+
+/* ---------- Festive themes (html[data-festival], set by FestiveLayer) ---------- */
+html[data-theme="day"][data-festival="margazhi"] {
+  --brick: #A3224E;
+  --turmeric: #E0A21E;
+  --zari: #C08A2A;
+  --stain: 150, 60, 90;
+  --kolam-ink: #A3224E;
+}
+html[data-theme="night"][data-festival="margazhi"] {
+  --brick: #F07BA8;
+  --turmeric: #F2B630;
+  --kolam-ink: #F07BA8;
+}
+html[data-theme="day"][data-festival="christmas"] {
+  --brick: #A51D24;
+  --turmeric: #C9A13A;
+  --mayil: #1E5B3A;
+  --zari: #C9A13A;
+  --stain: 140, 40, 30;
+  --kolam-ink: #1E5B3A;
+}
+html[data-theme="night"][data-festival="christmas"] {
+  --brick: #F0675E;
+  --turmeric: #E8C066;
+  --mayil: #5FC08C;
+  --kolam-ink: #E8C066;
+}
+html[data-theme="day"][data-festival="newyear"] {
+  --brick: #3B3F8F;
+  --turmeric: #D9A93A;
+  --zari: #D9A93A;
+  --stain: 60, 60, 120;
+  --kolam-ink: #3B3F8F;
+}
+html[data-theme="night"][data-festival="newyear"] {
+  --brick: #B3B8FF;
+  --turmeric: #F0C75A;
+  --kolam-ink: #F0C75A;
+}
+html[data-theme="day"][data-festival="pongal"] {
+  --brick: #B8481B;
+  --turmeric: #E8A317;
+  --mayil: #3C7A2A;
+  --leaf: #4E8A2E;
+  --stain: 170, 110, 20;
+  --kolam-ink: #3C7A2A;
+}
+html[data-theme="night"][data-festival="pongal"] {
+  --brick: #F08A4B;
+  --turmeric: #F2B630;
+  --mayil: #8DBB5E;
+  --kolam-ink: #F2B630;
+}
+html[data-festival] .kolam-rule {
+  background-color: var(--kolam-ink, var(--ink));
+  opacity: 0.8;
+}
+
+.festive-ribbon {
+  background: repeating-linear-gradient(90deg, var(--a) 0 14px, transparent 14px 22px);
+}
+.festive-sky {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.festive-bit {
+  position: absolute;
+  top: -40px;
+  display: block;
+  opacity: 0.55;
+  animation: festive-fall linear infinite;
+}
+.festive-petal {
+  width: 10px;
+  height: 14px;
+  border-radius: 60% 60% 60% 0;
+  background: currentColor;
+}
+.festive-star {
+  font-size: 16px;
+  line-height: 1;
+}
+.festive-confetti {
+  width: 7px;
+  height: 13px;
+  border-radius: 2px;
+  background: currentColor;
+}
+@keyframes festive-fall {
+  0% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(var(--drift), 55vh) rotate(160deg); }
+  100% { transform: translate(0, 110vh) rotate(320deg); }
+}
+@keyframes festive-swing {
+  0%, 100% { transform: rotate(-5deg); }
+  50% { transform: rotate(5deg); }
+}
+@keyframes festive-pop {
+  0%, 100% { transform: scale(0.92); opacity: 0.85; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
+@keyframes festive-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+.festive-swing { transform-origin: 50% 0; animation: festive-swing 3.6s ease-in-out infinite; }
+.festive-pop { animation: festive-pop 2.4s ease-in-out infinite; }
+.festive-float { animation: festive-float 3s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .festive-sky { display: none; }
+  .festive-swing, .festive-pop, .festive-float { animation: none; }
+}

@@ -13,7 +13,7 @@ const art = "w-full h-auto max-h-[8rem] md:max-h-[9.5rem]";
 export default function Home() {
   return (
     <main className="relative z-10 flex-1 px-4 md:px-10 pt-5 md:pt-7 pb-28">
-      {/* Right now: ask, or pick a live mood — the map answers */}
+      {/* Right now: ask, or pick a live mood, and the map answers */}
       <section aria-label="Right now in Chennai" className="space-y-4">
         <SectionHead title="rightNow" />
         <div className="max-w-3xl">
@@ -25,7 +25,7 @@ export default function Home() {
       <div className="kolam-rule my-7 md:my-9" />
 
       <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-8 lg:gap-12 items-start">
-        {/* The city chart — sticky while the stamps scroll */}
+        {/* The city chart, sticky while the stamps scroll */}
         <section id="city-map" aria-label="Map of Chennai" className="lg:sticky lg:top-4 space-y-3 scroll-mt-4">
           <SectionHead title="mapTitle" sub="mapHint" />
           <Suspense fallback={<div className="h-8" />}>

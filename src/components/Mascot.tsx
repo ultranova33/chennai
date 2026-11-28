@@ -7,6 +7,9 @@ import { closeChat, openChat, setPersona, useMascot, type Persona } from "@/lib/
 import { respond, STARTER_CHIPS, type BotReply, type Card, type LatLng, type Query } from "@/lib/chat/engine";
 import { setThemePref, useLang, useTheme, type Lang } from "@/lib/prefs";
 import { mapHref } from "@/lib/mapLink";
+import { directionsHref } from "@/lib/links";
+import { placeById } from "@/data/places";
+import { FestiveProp, useFestiveLine } from "./Festive";
 
 type Msg = { id: number; from: "bot" | "you"; text: string; reply?: BotReply; ask?: string };
 
@@ -14,7 +17,7 @@ const LINES: Record<string, Record<Lang, string>> = {
   "/": { en: "Vanakkam! Ask me for a dish, a mood or a place.", ta: "வணக்கம்! ஒரு உணவு, மனநிலை அல்லது இடம் கேளுங்கள்." },
   "/explore": { en: "Must-visit or hidden gems? Rendu-um semma!", ta: "கட்டாயம் பார்க்க அல்லது மறைந்த முத்துக்கள்?" },
   "/food": { en: "Pasikudha? Tell me your craving.", ta: "பசிக்குதா? என்ன சாப்பிடலாம்?" },
-  "/culture": { en: "Temples, sabhas, kolam. Kalaachaaram time!", ta: "கோவில், சபா, கோலம் — கலாச்சார நேரம்!" },
+  "/culture": { en: "Temples, sabhas, kolam. Kalaachaaram time!", ta: "கோவில், சபா, கோலம்: கலாச்சார நேரம்!" },
   "/movies": { en: "Cinema-na Chennai, Chennai-na cinema!", ta: "சினிமான்னா சென்னை!" },
 };
 const NIGHT_LINE: Record<Lang, string> = { en: "Night ride ah? Ask me for late-night spots.", ta: "இரவு சவாரியா? இரவு இடங்களைக் கேளுங்கள்." };
@@ -36,13 +39,15 @@ function Head({ persona, className }: { persona: Persona; className?: string }) 
   return persona === "anna" ? <Anna crop="head" className={className} /> : <Akka crop="head" className={className} />;
 }
 
-function ResultCard({ c, onPick }: { c: Card; onPick: (id: string) => void }) {
+function ResultCard({ c, onPick }: { c: Card; onPick: (c: Card) => void }) {
+  const p = placeById(c.id);
   return (
+    <div className="bg-paper-3 border-[1.5px] border-ink/80 rounded-[10px] transition hover:-translate-y-0.5 hover:shadow-[3px_3px_0_var(--ink)]">
     <button
       type="button"
       disabled={!c.pinned}
-      onClick={() => onPick(c.id)}
-      className="w-full text-left px-3 py-2.5 bg-paper-3 border-[1.5px] border-ink/80 rounded-[10px] transition enabled:hover:-translate-y-0.5 enabled:hover:shadow-[3px_3px_0_var(--ink)] enabled:cursor-pointer"
+      onClick={() => onPick(c)}
+      className="w-full text-left px-3 pt-2.5 pb-1.5 enabled:cursor-pointer"
     >
       {c.slot && (
         <span className="inline-block mb-1 rounded-full bg-turmeric text-[#2E1D10] px-2.5 py-0.5 font-display font-bold uppercase tracking-[0.14em] text-[11px]">
@@ -68,6 +73,48 @@ function ResultCard({ c, onPick }: { c: Card; onPick: (id: string) => void }) {
         {!c.pinned && <span className="italic">no pin yet</span>}
       </span>
       <span className="block mt-1 text-[13px] leading-snug">{c.line}</span>
+    </button>
+    {p && (
+      <div className="flex justify-end px-3 pb-2">
+        <a
+          href={directionsHref(p)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-display font-extrabold uppercase tracking-[0.12em] text-[12px] hover:text-brick"
+        >
+          Directions ↗
+        </a>
+      </div>
+    )}
+    </div>
+  );
+}
+
+/** Share a day plan: native share sheet on phones, copy-to-clipboard elsewhere. */
+function SharePlan({ cards }: { cards: Card[] }) {
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const plan = cards.map((c) => `${c.id}.${encodeURIComponent(c.slot ?? "")}`).join("~");
+    const url = `${window.location.origin}/?plan=${plan}`;
+    const title = "Our Chennai day plan";
+    try {
+      if (navigator.share) await navigator.share({ title, text: `${title}: ${cards.map((c) => c.name).join(" → ")}`, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        window.setTimeout(() => setCopied(false), 2200);
+      }
+    } catch {
+      /* share sheet dismissed */
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={share}
+      className="w-full rounded-full border-[1.5px] border-ink bg-turmeric/30 px-4 py-2 font-display font-extrabold uppercase tracking-[0.12em] text-[13px] cursor-pointer hover:bg-turmeric/60"
+    >
+      {copied ? "Link copied" : "Share this plan ↗"}
     </button>
   );
 }
@@ -101,6 +148,12 @@ export default function Mascot() {
     setMsgs((old) => addBot(addYou(old, text), reply, text));
   };
 
+  // Opened from a shared plan link (/?plan=...) → show it in the chat once
+  useEffect(() => {
+    const plan = new URLSearchParams(window.location.search).get("plan");
+    if (plan) openChat(`shared plan: ${plan}`);
+  }, []);
+
   // The speech bubble says its line, then gets out of the way
   useEffect(() => {
     if (bubbleFor === null) return;
@@ -114,13 +167,13 @@ export default function Mascot() {
     ask(m.pending.text);
   }
 
-  const focusPlace = (id: string) => {
-    router.push(mapHref({ place: id }), { scroll: false });
+  const focusPlace = (c: Card) => {
+    router.push(mapHref({ place: c.id, when: c.when }), { scroll: false });
     if (path === "/") document.getElementById("city-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
     if (window.matchMedia("(max-width: 767px)").matches) window.setTimeout(closeChat, 1200);
   };
 
-  // Side effects of new bot replies (theme, persona, map, location) — external systems only
+  // Side effects of new bot replies (theme, persona, map, location), external systems only
   useEffect(() => {
     for (const msg of msgs) {
       if (msg.id <= ran.current) continue;
@@ -132,7 +185,7 @@ export default function Mascot() {
         if (e.kind === "persona") setPersona(e.value);
         if (e.kind === "layer") router.push(mapHref({ layer: e.value ?? undefined }), { scroll: false });
         if (e.kind === "focus") {
-          router.push(mapHref({ place: e.placeId }), { scroll: false });
+          router.push(mapHref({ place: e.placeId, when: e.when }), { scroll: false });
           if (path === "/") document.getElementById("city-map")?.scrollIntoView({ behavior: "smooth", block: "start" });
           if (window.matchMedia("(max-width: 767px)").matches) window.setTimeout(closeChat, 1400);
         }
@@ -173,7 +226,8 @@ export default function Mascot() {
     send(draft);
   };
 
-  const line = theme === "night" && path === "/" ? NIGHT_LINE[lang] : (LINES[path] ?? LINES["/"])[lang];
+  const festiveLine = useFestiveLine();
+  const line = path === "/" && festiveLine ? festiveLine : theme === "night" && path === "/" ? NIGHT_LINE[lang] : (LINES[path] ?? LINES["/"])[lang];
   const name = m.persona === "anna" ? "Anna" : "Akka";
 
   return (
@@ -207,6 +261,7 @@ export default function Mascot() {
             className="pointer-events-auto group relative cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brick"
           >
             <span aria-hidden="true" className="absolute left-1/2 bottom-0 -translate-x-1/2 w-20 h-3 rounded-[50%] bg-ink/25 blur-[2px]" />
+            <FestiveProp />
             <span className="mascot-bob block">
               <Figure persona={m.persona} wave className="w-[74px] md:w-[92px] h-auto transition-transform group-hover:-translate-y-1" />
             </span>
@@ -252,7 +307,7 @@ export default function Mascot() {
             {msgs.map((msg) =>
               msg.from === "you" ? (
                 <p key={msg.id} className="ml-auto max-w-[80%] w-fit bg-indigo text-paper-3 rounded-2xl rounded-br-md px-3.5 py-2 text-[15px]">
-                  {msg.text}
+                  {msg.text.startsWith("shared plan:") ? "Open the shared plan" : msg.text}
                 </p>
               ) : (
                 <div key={msg.id} className="max-w-[92%] space-y-2">
@@ -264,6 +319,7 @@ export default function Mascot() {
                       {msg.reply.cards.map((c) => (
                         <ResultCard key={c.id} c={c} onPick={focusPlace} />
                       ))}
+                      {msg.reply.cards.length > 1 && msg.reply.cards.every((c) => c.slot) && <SharePlan cards={msg.reply.cards} />}
                     </div>
                   )}
                   {!!msg.reply?.chips?.length && (

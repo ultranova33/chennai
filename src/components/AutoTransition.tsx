@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import AutoRickshaw from "./art/AutoRickshaw";
+import { useFestiveGreeting } from "./Festive";
 
 const INTRO_MS = 5000;
 const HOP_MS = 1500;
@@ -35,6 +36,7 @@ function reducedMotion() {
  */
 export default function AutoTransition() {
   const pathname = usePathname();
+  const greeting = useFestiveGreeting();
   // Server + first client render: overlay already up, so the page never flashes before the intro.
   const [run, setRun] = useState<Run | null>({ id: 0, ms: INTRO_MS, intro: true });
   const [prevPath, setPrevPath] = useState(pathname);
@@ -84,7 +86,7 @@ export default function AutoTransition() {
 
       {run.intro && (
         <div className="auto-transition-title">
-          <span className="font-script text-brick text-3xl md:text-4xl">vanakkam</span>
+          <span className="font-script text-brick text-3xl md:text-4xl">{greeting ?? "vanakkam"}</span>
           <span className="font-display text-ink text-6xl md:text-8xl font-extrabold tracking-[0.08em] leading-none misprint">
             CHENNAI
           </span>
