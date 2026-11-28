@@ -2,6 +2,7 @@
 
 import { useT } from "@/lib/i18n";
 import { fixHref } from "@/lib/links";
+import { openChooser } from "@/lib/mascot";
 
 /** Small translated section heads used on the (server) home page. */
 export function SectionHead({ title, sub, script }: { title: "doorways" | "moodTitle" | "mapTitle" | "rightNow"; sub?: "moodSub" | "mapHint"; script?: boolean }) {
@@ -27,6 +28,10 @@ export function FooterLine() {
         <a href={fixHref()} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-ink">
           {t("suggestPlace")}
         </a>
+        {" · "}
+        <button type="button" onClick={openChooser} className="underline underline-offset-4 hover:text-ink cursor-pointer">
+          {t("changeGuide")}
+        </button>
       </span>
     </span>
   );

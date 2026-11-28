@@ -8,7 +8,8 @@ import { useLang } from "@/lib/prefs";
 import { useT } from "@/lib/i18n";
 import { openState, type IstNow } from "@/lib/time";
 import { km, type LatLng } from "@/lib/chat/engine";
-import { directionsHref, fixHref } from "@/lib/links";
+import { fixHref } from "@/lib/links";
+import { DirectionsButton } from "@/components/Directions";
 
 export const LAYER_INK: Record<Layer, string> = {
   "must-visit": "var(--mayil)",
@@ -198,25 +199,16 @@ export function PlaceCard({
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 px-4 py-2.5 border-t-[1.5px] border-dashed border-ink/25">
-        <a href={fixHref(p)} target="_blank" rel="noopener noreferrer" className="text-[12px] text-ink-soft underline-offset-4 hover:underline hover:text-ink">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 border-t-[1.5px] border-dashed border-ink/25">
+        <DirectionsButton p={p} label={t("directions")} />
+        {p.coords && (
+          <Link href={mapHref({ place: p.id })} className="shrink-0 font-display font-extrabold uppercase tracking-[0.12em] text-[13px] hover:text-brick">
+            {t("viewOnMap")} →
+          </Link>
+        )}
+        <a href={fixHref(p)} target="_blank" rel="noopener noreferrer" className="ml-auto text-[12px] text-ink-soft underline-offset-4 hover:underline hover:text-ink">
           {t("suggestFix")}
         </a>
-        <span className="flex items-center gap-4">
-          <a
-            href={directionsHref(p)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="shrink-0 font-display font-extrabold uppercase tracking-[0.12em] text-[13px] hover:text-brick"
-          >
-            {t("directions")} ↗
-          </a>
-          {p.coords && (
-            <Link href={mapHref({ place: p.id })} className="shrink-0 font-display font-extrabold uppercase tracking-[0.12em] text-[13px] hover:text-brick">
-              {t("viewOnMap")} →
-            </Link>
-          )}
-        </span>
       </div>
     </article>
   );

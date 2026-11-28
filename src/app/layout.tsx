@@ -4,6 +4,7 @@ import Header from "@/components/Header";
 import AutoTransition from "@/components/AutoTransition";
 import { InlineScript } from "@/components/InlineScript";
 import Mascot from "@/components/Mascot";
+import GuideChooser from "@/components/GuideChooser";
 import { FestiveBanner, FestiveLayer } from "@/components/Festive";
 import { Analytics } from "@vercel/analytics/next";
 import { FooterLine } from "@/components/HomeSections";
@@ -57,6 +58,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
         </footer>
         <Mascot />
+        <GuideChooser />
         {/* Page views only, no cookies; active on Vercel, a no-op locally */}
         <Analytics />
       </body>

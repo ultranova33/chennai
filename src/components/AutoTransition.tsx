@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { usePathname } from "next/navigation";
 import AutoRickshaw from "./art/AutoRickshaw";
 import { useFestiveGreeting } from "./Festive";
+import { introDone } from "@/lib/mascot";
 
 const INTRO_MS = 5000;
 const HOP_MS = 1500;
@@ -65,7 +66,10 @@ export default function AutoTransition() {
   // Remove the overlay when the run ends
   useEffect(() => {
     if (!run) return;
-    const t = window.setTimeout(() => setRun(null), run.ms);
+    const t = window.setTimeout(() => {
+      setRun(null);
+      introDone(); // pick Anna or Akka (once per page load)
+    }, run.ms);
     return () => window.clearTimeout(t);
   }, [run]);
 

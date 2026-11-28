@@ -43,6 +43,7 @@ const dict = {
   suggestFix: { en: "Something wrong?", ta: "தவறு உள்ளதா?" },
   suggestPlace: { en: "Suggest a place", ta: "இடம் பரிந்துரை" },
   disclaimer: { en: "Timings and ratings are approximate, last checked Nov 2026. Check before you go.", ta: "நேரங்களும் மதிப்பீடுகளும் தோராயமானவை (நவம்பர் 2026). செல்லும் முன் சரிபார்க்கவும்." },
+  changeGuide: { en: "Change your guide", ta: "வழிகாட்டியை மாற்று" },
   footerLine: { en: "Printed with filter coffee in Madras.", ta: "மெட்ராஸில் ஃபில்டர் காபியுடன் அச்சிடப்பட்டது." },
 } satisfies Record<string, Record<Lang, string>>;
 

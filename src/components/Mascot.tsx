@@ -7,7 +7,7 @@ import { closeChat, openChat, setPersona, useMascot, type Persona } from "@/lib/
 import { respond, STARTER_CHIPS, type BotReply, type Card, type LatLng, type Query } from "@/lib/chat/engine";
 import { setThemePref, useLang, useTheme, type Lang } from "@/lib/prefs";
 import { mapHref } from "@/lib/mapLink";
-import { directionsHref } from "@/lib/links";
+import { DirectionsButton } from "./Directions";
 import { placeById } from "@/data/places";
 import { FestiveProp, useFestiveLine } from "./Festive";
 
@@ -75,15 +75,8 @@ function ResultCard({ c, onPick }: { c: Card; onPick: (c: Card) => void }) {
       <span className="block mt-1 text-[13px] leading-snug">{c.line}</span>
     </button>
     {p && (
-      <div className="flex justify-end px-3 pb-2">
-        <a
-          href={directionsHref(p)}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="font-display font-extrabold uppercase tracking-[0.12em] text-[12px] hover:text-brick"
-        >
-          Directions ↗
-        </a>
+      <div className="px-3 pb-2.5 pt-0.5">
+        <DirectionsButton p={p} size="sm" />
       </div>
     )}
     </div>
@@ -140,6 +133,12 @@ export default function Mascot() {
   if (path !== prevPath) {
     setPrevPath(path);
     setBubbleFor(path);
+  }
+  // Guide just picked → they say hello
+  const [prevChooser, setPrevChooser] = useState(m.chooser);
+  if (m.chooser !== prevChooser) {
+    setPrevChooser(m.chooser);
+    if (!m.chooser) setBubbleFor(path);
   }
 
   const ask = (text: string) => {
@@ -233,7 +232,7 @@ export default function Mascot() {
   return (
     <>
       {/* Corner mascot */}
-      {!m.open && (
+      {!m.open && !m.chooser && (
         <div className="fixed bottom-3 right-3 md:bottom-5 md:right-6 z-40 flex items-end gap-2 pointer-events-none">
           {bubbleFor === path && (
             <div
@@ -280,23 +279,6 @@ export default function Mascot() {
             <div className="flex-1 min-w-0">
               <p className="font-display font-extrabold uppercase tracking-[0.12em] text-xl leading-none">{name}</p>
               <p className="text-[12px] text-ink-soft mt-0.5">Your local. Knows {`100+`} spots.</p>
-            </div>
-            <div role="radiogroup" aria-label="Choose your guide" className="flex gap-1">
-              {(["akka", "anna"] as Persona[]).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={m.persona === p}
-                  aria-label={p === "anna" ? "Anna" : "Akka"}
-                  onClick={() => setPersona(p)}
-                  className={`w-9 h-9 rounded-full border-[1.5px] cursor-pointer overflow-hidden transition ${
-                    m.persona === p ? "border-ink bg-turmeric/50" : "border-transparent opacity-60 hover:opacity-100"
-                  }`}
-                >
-                  <Head persona={p} className="w-full h-full" />
-                </button>
-              ))}
             </div>
             <button type="button" onClick={closeChat} aria-label="Close chat" className="ml-1 w-8 h-8 rounded-full border-[1.5px] border-ink font-display text-lg leading-none cursor-pointer hover:bg-ink hover:text-paper">
               ×

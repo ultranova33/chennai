@@ -10,6 +10,7 @@ import { buildMapStyle, PIN, type PinProps } from "@/lib/mapStyle";
 import { useLang, useTheme, type Lang } from "@/lib/prefs";
 import { istNow, openState, type Day, type IstNow } from "@/lib/time";
 import { directionsHref, fixHref } from "@/lib/links";
+import { directionsButtonHtml } from "./Directions";
 
 const CHENNAI: [number, number] = [80.2707, 13.0827];
 
@@ -47,7 +48,7 @@ function popupHtml(p: Place, lang: Lang, ink: string, when: IstNow | null) {
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${status}${rating}</div>${items}${note}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:10px;padding-top:8px;border-top:1.5px dashed color-mix(in srgb, var(--ink) 25%, transparent)">
       <a href="${esc(fixHref(p))}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:var(--ink-soft)">Something wrong?</a>
-      <a href="${esc(directionsHref(p))}" target="_blank" rel="noopener noreferrer" style="font-family:var(--font-big-shoulders);font-weight:800;letter-spacing:.12em;text-transform:uppercase;font-size:13px;color:var(--ink)">Directions ↗</a>
+      ${directionsButtonHtml(directionsHref(p), esc)}
     </div></div>`;
 }
 

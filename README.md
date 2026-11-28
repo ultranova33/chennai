@@ -47,6 +47,7 @@ A deterministic, rule-based engine (`src/lib/chat/engine.ts`) grounded only in t
 - **Films:** "where was Vikram shot?" → Napier Bridge.
 - **Day-out planner:** "akka bore adikudhu" → asks *who's coming → what's the vibe → when*, then builds a morning-to-night plan. Every stop is open at its time slot, stops are kept close together, closed spots are named, and you can ask for "Another plan", "Change the vibe" or "Family version".
 - **Film stars:** neighbourhood-level answers only ("widely reported to live in Poes Garden"), never a street or a pin, followed by a fan trail of the star's shooting spots and FDFS theatres.
+- **Pick your guide:** every visit starts with a choice between Anna and Akka right after the intro (the last pick is pre-selected). "Change your guide" in the footer reopens it.
 - **Commands:** "night mode", "talk to Anna".
 - **Share a plan:** every day plan has a share button. The link opens the same plan in the chat.
 
