@@ -1,69 +1,67 @@
-import Image from "next/image";
+import { Suspense } from "react";
+import MapPanel from "@/components/MapPanel";
+import MapLayerChips from "@/components/MapLayerChips";
+import StampTile from "@/components/StampTile";
+import MoodTickets from "@/components/MoodTickets";
+import AskBar from "@/components/AskBar";
+import Compass from "@/components/art/Compass";
+import { SectionHead } from "@/components/HomeSections";
+import { BananaLeafMeal, CinemaReel, Gopuram, HeritageDoor, Kuthuvilakku } from "@/components/art/TileArt";
+
+const art = "w-full h-auto max-h-[8rem] md:max-h-[9.5rem]";
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="relative z-10 flex-1 px-4 md:px-10 pt-5 md:pt-7 pb-28">
+      {/* Right now: ask, or pick a live mood — the map answers */}
+      <section aria-label="Right now in Chennai" className="space-y-4">
+        <SectionHead title="rightNow" />
+        <div className="max-w-3xl">
+          <AskBar />
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
+        <MoodTickets />
+      </section>
+
+      <div className="kolam-rule my-7 md:my-9" />
+
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] gap-8 lg:gap-12 items-start">
+        {/* The city chart — sticky while the stamps scroll */}
+        <section id="city-map" aria-label="Map of Chennai" className="lg:sticky lg:top-4 space-y-3 scroll-mt-4">
+          <SectionHead title="mapTitle" sub="mapHint" />
+          <Suspense fallback={<div className="h-8" />}>
+            <MapLayerChips />
+          </Suspense>
+          <div className="framed bg-paper-2 h-[62vh] lg:h-[calc(100dvh-13rem)] min-h-[420px]">
+            <div className="absolute inset-0 overflow-hidden">
+              <Suspense fallback={null}>
+                <MapPanel />
+              </Suspense>
+            </div>
+            <Compass className="absolute left-3 bottom-8 w-16 h-16 md:w-20 md:h-20 pointer-events-none opacity-85 z-[2]" />
+          </div>
+        </section>
+
+        {/* Stamp collage: doorways into each dashboard */}
+        <section aria-label="Explore Chennai" className="space-y-5">
+          <SectionHead title="doorways" script />
+          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 md:gap-x-5 gap-y-6 pt-1">
+            <StampTile href="/explore?tab=must-visit" title="mustVisit" sub="mustVisitSub" field="#12706B" art={<Gopuram className={art} />} tilt={-1.6} className="h-72 md:h-80" />
+            <StampTile href="/food" title="food" sub="foodSub" field="#B23A22" art={<BananaLeafMeal className={art} />} tilt={1.2} className="h-72 md:h-80 mt-6" />
+            <StampTile
+              href="/explore?tab=hidden-gems"
+              title="hiddenGems"
+              sub="hiddenGemsSub"
+              field="#2B3768"
+              art={<HeritageDoor className="w-full h-auto max-h-36 md:max-h-40" />}
+              tilt={-0.6}
+              wide
+              className="col-span-2 h-48 md:h-52"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+            <StampTile href="/culture" title="culture" sub="cultureSub" field="#B3285A" art={<Kuthuvilakku className={art} />} tilt={0.9} className="h-72 md:h-80" />
+            <StampTile href="/movies" title="movies" sub="moviesSub" field="#E2A12A" darkText art={<CinemaReel className={art} />} tilt={-1.3} className="h-72 md:h-80 mt-6" />
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }

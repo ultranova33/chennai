@@ -1,0 +1,22 @@
+"use client";
+
+import { useT } from "@/lib/i18n";
+
+/** Small translated section heads used on the (server) home page. */
+export function SectionHead({ title, sub, script }: { title: "doorways" | "moodTitle" | "mapTitle" | "rightNow"; sub?: "moodSub" | "mapHint"; script?: boolean }) {
+  const t = useT();
+  return (
+    <div className="flex items-end justify-between gap-4 flex-wrap">
+      <div>
+        {script && <span className="block font-script text-brick text-2xl leading-none -mb-1">{t("whereTo")}</span>}
+        <h2 className="font-display font-extrabold uppercase text-2xl md:text-3xl tracking-[0.06em] leading-none">{t(title)}</h2>
+      </div>
+      {sub && <p className="text-ink-soft text-[14px]">{t(sub)}</p>}
+    </div>
+  );
+}
+
+export function FooterLine() {
+  const t = useT();
+  return <span>{t("footerLine")}</span>;
+}

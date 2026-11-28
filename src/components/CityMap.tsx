@@ -1,0 +1,147 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import { GeolocateControl, Map as MlMap, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapLayerMouseEvent } from "maplibre-gl";
+import type { FeatureCollection, Point } from "geojson";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { layersOf, placeById, places, type Layer, type Place } from "@/data/places";
+import { buildMapStyle, PIN, type PinProps } from "@/lib/mapStyle";
+import { useLang, useTheme, type Lang } from "@/lib/prefs";
+import { openState } from "@/lib/time";
+
+const CHENNAI: [number, number] = [80.2707, 13.0827];
+
+// Turbopack cannot resolve MapLibre's bundled worker URL; serve it from /public (copied on postinstall).
+setWorkerUrl("/maplibre-gl-worker.mjs");
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[ch]!);
+const kfmt = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k` : String(n));
+
+function popupHtml(p: Place, lang: Lang, ink: string) {
+  const st = openState(p.hours, p.closed);
+  const name = (lang === "ta" && p.name.ta) || p.name.en;
+  const status = st
+    ? `<span style="display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;background:${st.open ? "var(--leaf)" : "var(--brick)"};color:var(--paper-3)">${esc(st.label)}</span>`
+    : `<span style="font-size:11px;color:var(--ink-soft)">${esc(p.hoursText)}</span>`;
+  const rating = p.rating ? `<span style="font-size:12px;color:var(--ink-soft)">★ ${p.rating.toFixed(1)} · ${kfmt(p.reviews ?? 0)} reviews</span>` : "";
+  const items = p.items?.length
+    ? `<div style="font-size:13px;margin-top:7px">${p.category === "food" ? "" : "<b>Films:</b> "}${esc(p.items.slice(0, 3).join(" · "))}</div>`
+    : "";
+  const note = p.notes ? `<div style="font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.45">${esc(p.notes)}</div>` : "";
+  return `<div style="min-width:200px">
+    <div style="display:flex;align-items:center;gap:6px;font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;color:${ink};font-weight:700">
+      <span style="width:8px;height:8px;border-radius:99px;background:${ink}"></span>${esc(p.sub)} · ${esc(p.area)}</div>
+    <div style="font-family:var(--font-big-shoulders);font-weight:800;font-size:21px;letter-spacing:.03em;text-transform:uppercase;line-height:1;margin:5px 0 7px">${esc(name)}</div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">${status}${rating}</div>${items}${note}</div>`;
+}
+
+export default function CityMap() {
+  const box = useRef<HTMLDivElement>(null);
+  const map = useRef<MlMap | null>(null);
+  const popup = useRef<Popup | null>(null);
+  const theme = useTheme();
+  const lang = useLang();
+  const params = useSearchParams();
+  const focus = params.get("place");
+  const layer = params.get("layer") as Layer | null;
+
+  // Latest values for the once-bound map event handlers
+  const live = useRef({ theme, lang });
+  useEffect(() => {
+    live.current = { theme, lang };
+  }, [theme, lang]);
+
+  const pins = useMemo<FeatureCollection<Point, PinProps>>(
+    () => ({
+      type: "FeatureCollection",
+      features: places
+        .filter((p) => p.coords && (!layer || layersOf(p).includes(layer)))
+        .map((p) => ({
+          type: "Feature" as const,
+          geometry: { type: "Point" as const, coordinates: p.coords! },
+          properties: { id: p.id, layer: layer ?? layersOf(p)[0] },
+        })),
+    }),
+    [layer],
+  );
+
+  const openRef = useRef((p: Place) => {
+    const m = map.current;
+    if (!m || !p.coords) return;
+    popup.current?.remove();
+    const ink = PIN[live.current.theme][layersOf(p)[0]];
+    popup.current = new Popup({ offset: 14, closeButton: true, maxWidth: "280px", focusAfterOpen: false })
+      .setLngLat(p.coords)
+      .setHTML(popupHtml(p, live.current.lang, ink))
+      .addTo(m);
+  });
+
+  // Create once
+  useEffect(() => {
+    if (!box.current) return;
+    const m = new MlMap({
+      container: box.current,
+      style: buildMapStyle(live.current.theme, pins, focus),
+      center: CHENNAI,
+      zoom: 11.4,
+      minZoom: 8.5,
+      maxZoom: 18,
+      attributionControl: { compact: true },
+      // The page always scrolls; Ctrl/⌘ + scroll (desktop) or two fingers (phone) move the map
+      cooperativeGestures: true,
+    });
+    m.addControl(new NavigationControl({ showCompass: false }), "top-right");
+    m.addControl(new GeolocateControl({ positionOptions: { enableHighAccuracy: true }, trackUserLocation: false }), "top-right");
+
+    m.on("click", "pins", (e: MapLayerMouseEvent) => {
+      const id = e.features?.[0]?.properties?.id as string | undefined;
+      const p = id ? placeById(id) : undefined;
+      if (p) openRef.current(p);
+    });
+    m.on("click", "clusters", async (e: MapLayerMouseEvent) => {
+      const f = e.features?.[0];
+      if (!f) return;
+      const src = m.getSource("places") as GeoJSONSource;
+      const zoom = await src.getClusterExpansionZoom(f.properties?.cluster_id as number);
+      m.easeTo({ center: (f.geometry as Point).coordinates as [number, number], zoom: zoom + 0.3 });
+    });
+    for (const id of ["pins", "clusters"]) {
+      m.on("mouseenter", id, () => (m.getCanvas().style.cursor = "pointer"));
+      m.on("mouseleave", id, () => (m.getCanvas().style.cursor = ""));
+    }
+    map.current = m;
+    return () => {
+      popup.current?.remove();
+      m.remove();
+      map.current = null;
+    };
+    // created once; later changes flow through setStyle below
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Theme, layer filter and selection → one diffed style update
+  useEffect(() => {
+    map.current?.setStyle(buildMapStyle(theme, pins, focus), { diff: true });
+  }, [theme, pins, focus]);
+
+  // Deep link: /?place=<id> → fly there and open its card
+  useEffect(() => {
+    const m = map.current;
+    const p = focus ? placeById(focus) : undefined;
+    if (!m || !p?.coords) return;
+    m.flyTo({ center: p.coords, zoom: Math.max(m.getZoom(), 15), speed: 1.1, essential: true });
+    m.once("moveend", () => openRef.current(p));
+  }, [focus]);
+
+  // Close an open card when the language changes (it re-opens in the new language on next tap)
+  useEffect(() => {
+    popup.current?.remove();
+  }, [lang]);
+
+  return (
+    <div className="absolute inset-0">
+      <div ref={box} className="h-full w-full" />
+    </div>
+  );
+}

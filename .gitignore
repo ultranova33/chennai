@@ -39,3 +39,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# copied from maplibre-gl on install
+/public/maplibre-gl-worker.mjs
+
+# local Claude preview settings
+/.claude/
