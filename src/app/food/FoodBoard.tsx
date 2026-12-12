@@ -3,6 +3,8 @@
 import { useMemo, useState } from "react";
 import { bayes, places, type Place } from "@/data/places";
 import { moodById } from "@/data/moods";
+import { CHAINS, chainPlaces } from "@/data/chains";
+import Link from "next/link";
 import { DISHES, has, hasAny, km, norm } from "@/lib/chat/engine";
 import { useNearMe, useNow } from "@/lib/hooks";
 import { openState } from "@/lib/time";
@@ -203,6 +205,22 @@ export default function FoodBoard() {
             or try another craving.
           </Empty>
         )}
+      </section>
+
+      <section aria-label="Chain restaurants">
+        <SectionTitle kicker={`${chainPlaces.length} branches`} title="The big names">
+          <span className="text-[13px] text-ink-soft max-w-xs">Chain restaurants and their branches, pinned from OpenStreetMap. Tap one to see every outlet on the map.</span>
+        </SectionTitle>
+        <div className="flex flex-wrap gap-2">
+          {CHAINS.map((c) => {
+            const ids = chainPlaces.filter((p) => p.tags?.[1] === c.id).map((p) => p.id);
+            return (
+              <Link key={c.id} href={mapHref({ show: ids })} className="px-3 py-1.5 border-[1.5px] border-ink bg-paper-3 hover:bg-turmeric/30 text-[14px] shadow-[2px_2px_0_var(--ink)]">
+                {c.name} <span className="text-ink-soft">{ids.length}</span>
+              </Link>
+            );
+          })}
+        </div>
       </section>
     </main>
   );

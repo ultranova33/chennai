@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { GeolocateControl, Map as MlMap, NavigationControl, Popup, setWorkerUrl, type GeoJSONSource, type MapLayerMouseEvent } from "maplibre-gl";
 import type { FeatureCollection, Point } from "geojson";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { layersOf, placeById, places, type Layer, type Place } from "@/data/places";
+import { allPlaces, layersOf, placeById, type Layer, type Place } from "@/data/places";
 import { buildMapStyle, PIN, type PinProps } from "@/lib/mapStyle";
 import { useLang, useTheme, type Lang } from "@/lib/prefs";
 import { istNow, openState, type Day, type IstNow } from "@/lib/time";
@@ -74,8 +74,8 @@ export default function CityMap() {
   const pins = useMemo<FeatureCollection<Point, PinProps>>(
     () => ({
       type: "FeatureCollection",
-      features: places
-        .filter((p) => p.coords && (!layer || layersOf(p).includes(layer)) && (!show || show.includes(p.id)))
+      features: allPlaces
+        .filter((p) => p.coords && (layer ? layersOf(p).includes(layer) : show ? show.includes(p.id) : p.category !== "chain") && (!show || show.includes(p.id)))
         .map((p) => ({
           type: "Feature" as const,
           geometry: { type: "Point" as const, coordinates: p.coords! },

@@ -12,8 +12,8 @@
 
 import type { Day } from "@/lib/time";
 
-export type Category = "food" | "movie_spot" | "theatre" | "culture" | "must_visit" | "gem";
-export type Layer = "must-visit" | "hidden-gems" | "food" | "culture" | "cinema";
+export type Category = "food" | "movie_spot" | "theatre" | "culture" | "must_visit" | "gem" | "chain";
+export type Layer = "must-visit" | "hidden-gems" | "food" | "culture" | "cinema" | "chains";
 export type FoodMood = "heritage-tiffin" | "filter-coffee-rain" | "midnight-biryani" | "beachside-street" | "old-school-mess";
 
 export type Place = {
@@ -47,6 +47,7 @@ export const CATEGORY_LAYER: Record<Category, Layer> = {
   culture: "culture",
   must_visit: "must-visit",
   gem: "hidden-gems",
+  chain: "chains",
 };
 
 export const layersOf = (p: Place): Layer[] => [CATEGORY_LAYER[p.category], ...(p.alsoIn ?? [])];
@@ -194,7 +195,11 @@ export const places: Place[] = [
   { id: "mylapore-tank", name: { en: "Mylapore Tank and Temple Streets", ta: "மயிலாப்பூர் குளம்" }, category: "gem", sub: "Heritage neighbourhood", area: "Mylapore", coords: [80.2690, 13.0340], hours: "05:30-22:00", hoursText: "~5:30 AM – 10 PM", notes: "Walkable streets around the tank, flower vendors and classic eateries.", aliases: ["mylapore tank", "mada streets", "mylapore temple streets"], tags: ["walk", "heritage", "market"] },
 ];
 
-export const placeById = (id: string) => places.find((p) => p.id === id);
+import { chainPlaces } from "./chains";
+
+/** Curated places plus every chain branch (chains stay out of `places` so dashboards stay curated). */
+export const allPlaces: Place[] = [...places, ...chainPlaces];
+export const placeById = (id: string) => allPlaces.find((p) => p.id === id);
 
 /* ───────────── Ranking helpers ───────────── */
 

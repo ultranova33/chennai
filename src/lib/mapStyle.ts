@@ -53,8 +53,8 @@ const FONT_ITALIC = ["Noto Sans Italic"];
 
 /** Pin inks per layer, matched to the CSS tokens of each theme. */
 export const PIN: Record<Theme, Record<Layer, string>> = {
-  day: { "must-visit": "#0F5E5B", "hidden-gems": "#2B3768", food: "#A8361F", culture: "#A3224E", cinema: "#C9851A" },
-  night: { "must-visit": "#46B3A8", "hidden-gems": "#8FA2E0", food: "#E0694A", culture: "#E06A93", cinema: "#E9AE3E" },
+  day: { "must-visit": "#0F5E5B", "hidden-gems": "#2B3768", food: "#A8361F", culture: "#A3224E", cinema: "#C9851A", chains: "#4E7A2C" },
+  night: { "must-visit": "#46B3A8", "hidden-gems": "#8FA2E0", food: "#E0694A", culture: "#E06A93", cinema: "#E9AE3E", chains: "#8DBB5E" },
 };
 const PIN_UI = {
   day: { stroke: "#2E1D10", cluster: "#F7EEDB", clusterText: "#2E1D10", ring: "#A8361F" },

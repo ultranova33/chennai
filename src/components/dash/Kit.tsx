@@ -17,6 +17,7 @@ export const LAYER_INK: Record<Layer, string> = {
   food: "var(--brick)",
   culture: "var(--rani)",
   cinema: "var(--turmeric)",
+  chains: "var(--leaf)",
 };
 
 /* ───────── Hero ───────── */

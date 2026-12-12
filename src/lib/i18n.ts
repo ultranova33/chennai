@@ -14,6 +14,7 @@ const dict = {
   food: { en: "Food", ta: "உணவு" },
   culture: { en: "Culture", ta: "கலாச்சாரம்" },
   movies: { en: "Cinema", ta: "சினிமா" },
+  chains: { en: "Chains", ta: "பிரபல உணவகங்கள்" },
   mustVisitSub: { en: "Icons of Madras", ta: "மெட்ராஸின் அடையாளங்கள்" },
   hiddenGemsSub: { en: "Where locals go", ta: "உள்ளூர் மக்களின் இடங்கள்" },
   foodSub: { en: "Tiffin to midnight biryani", ta: "டிபன் முதல் நள்ளிரவு பிரியாணி" },

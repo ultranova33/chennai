@@ -1,4 +1,5 @@
 import { bayes, layersOf, places, STARS, type Layer, type Place } from "@/data/places";
+import { CHAINS, chainPlaces, type Chain } from "@/data/chains";
 import { MOODS } from "@/data/moods";
 import { FESTIVALS, type FestivalTheme } from "@/data/festivals";
 import type { Persona } from "@/lib/mascot";
@@ -400,6 +401,24 @@ export function respond(input: string, ctx: Ctx): BotReply {
       text: faq.text(v.buddy, ctx.persona === "anna" ? "Anna" : "Akka"),
       chips: faq.chips,
       actions: faq.link ? [{ kind: "link", href: faq.link.href, label: faq.link.label, external: true }] : undefined,
+    };
+
+  const unmapped = UNMAPPED.find((u) => has(text, u.key));
+  if (unmapped && !chainHit0(text))
+    return {
+      text: `${unmapped.name} is a real favourite, ${v.buddy}, but OpenStreetMap has no branches for it yet, so I can't pin it. Send me a Google Maps link with the 'Suggest a place' button and I'll add it.`,
+      chips: ["Suggest a place", "Chain restaurants"],
+    };
+
+  // 2b5. Chain restaurants and their branches ("sangeetha near me", "how many A2B", "pizza")
+  const chainHit = findChains(text);
+  if (chainHit && !(early.named.length >= 2) && (!early.named.length || CHAIN_WORDS.test(text)))
+    return chainReply(chainHit, text, ctx, now, v);
+  if (CHAIN_LIST.test(text))
+    return {
+      text: `${CHAINS.length} chains on my map, ${chainPlaces.length} branches in all (from OpenStreetMap, so a few may be missing). Pick one, ${v.buddy}.`,
+      chips: ["Adyar Ananda Bhavan", "Saravana Bhavan", "Sangeetha", "Vasantha Bhavan", "Buhari", "Domino's"],
+      actions: [{ kind: "link", href: mapHref({ layer: "chains" }), label: "See all chains on the map" }],
     };
 
   // 2c. "I'm bored / where do we go on Sunday / 5 friends" → a day-out plan
@@ -1128,5 +1147,61 @@ function surprise(text: string, ctx: Ctx, now: IstNow, v: (typeof V)[Persona]): 
     effects: [{ kind: "focus", placeId: pick.id }],
     chips: ["Another surprise", "Directions", "Open now"],
     query: { ...emptyQuery(), anchor: pick.id, exclude: [...seen, pick.id] },
+  };
+}
+
+
+/* ───────────── Chain restaurants (OpenStreetMap branches) ───────────── */
+
+const UNMAPPED = [
+  { key: "bhavyam", name: "Bhavyam" },
+  { key: "kumarakom", name: "Kumarakom" },
+];
+const chainHit0 = (text: string) => findChains(text);
+
+const CHAIN_WORDS = /\b(branch(es)?|outlets?|locations?|nearest|near|nearby|closest|around|how many|all|where|list)\b/;
+const CHAIN_LIST = /\b(chains?|chain restaurants?|popular restaurants?|famous restaurants?|main ?stream|big restaurants?|branded)\b/;
+
+const CHAIN_KEYS = CHAINS.flatMap((c) => [c.name, ...c.aliases].map((a) => ({ c, key: norm(a).trim() }))).filter((k) => k.key.length >= 3);
+
+/** Chains named in the text; ties on the longest alias merge ("pizza" gives Domino's and Pizza Hut). */
+function findChains(text: string): Chain[] | null {
+  let best = 0;
+  let hits: Chain[] = [];
+  for (const { c, key } of CHAIN_KEYS) {
+    if (!has(text, key)) continue;
+    if (key.length > best) {
+      best = key.length;
+      hits = [c];
+    } else if (key.length === best && !hits.includes(c)) hits.push(c);
+  }
+  return hits.length ? hits : null;
+}
+
+function chainReply(hit: Chain[], text: string, ctx: Ctx, now: IstNow, v: (typeof V)[Persona]): BotReply {
+  let rest = text;
+  for (const { c, key } of CHAIN_KEYS) if (hit.includes(c)) rest = rest.split(" " + key + " ").join(" ");
+  const areas = Object.entries(AREAS).filter(([, w]) => hasAny(` ${rest} `, w)).map(([k]) => k);
+  const near = /\b(near me|nearby|nearest|closest|around me|close to me)\b/.test(text);
+  const ids = new Set(hit.map((c) => c.id));
+  const all = chainPlaces.filter((p) => ids.has(p.tags![1]));
+  const label = hit.length === 1 ? hit[0].name : hit.map((c) => c.name).join(" and ");
+  if (near && !ctx.loc) return { text: `Location kudunga ${v.buddy}, then I'll find the nearest ${label}.`, needLocation: true };
+
+  const inArea = areas.length ? all.filter((p) => areas.some((a) => hasAny(norm(p.area), AREAS[a]))) : [];
+  const pool = inArea.length ? inArea : all;
+  const center: LatLng | null = ctx.loc ?? null;
+  const sorted = [...pool].sort((a, b) => (center ? km(center, a.coords!) - km(center, b.coords!) : a.area.localeCompare(b.area)));
+  const top = sorted.slice(0, 4);
+  const where = inArea.length ? ` in ${areas.map((a) => a[0].toUpperCase() + a.slice(1)).join(" / ")}` : "";
+  const areaNote = areas.length && !inArea.length ? ` None showed up in ${areas.join(", ")}, so here are the others.` : "";
+  const mappable = sorted.map((p) => p.id).slice(0, 60);
+  const curated = places.find((p) => hit.some((c) => c.aliases.some((al) => norm(p.name.en).includes(norm(al).trim()))) && p.category === "food");
+  return {
+    text: `${label}: ${sorted.length} ${sorted.length === 1 ? "branch" : "branches"}${where} on my map${center ? ", nearest first" : ""}.${top[0].area === "Chennai" ? "" : ` ${center ? "Closest" : "First"}: ${top[0].area}.`}${areaNote}${curated ? ` My curated pick: ${curated.name.en}.` : ""} Branch lists come from OpenStreetMap, so check before you go.`,
+    cards: top.map((p) => card(p, now, center)),
+    actions: mappable.length > 1 ? [{ kind: "link", href: mapHref({ show: mappable }), label: `Show all ${mappable.length} on the map` }] : undefined,
+    effects: [{ kind: "focus", placeId: top[0].id }],
+    chips: [...(center ? [] : [`${hit[0].name.split(" (")[0]} near me`]), "Chain restaurants", "Surprise me"],
   };
 }

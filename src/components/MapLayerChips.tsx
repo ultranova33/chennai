@@ -13,6 +13,7 @@ const CHIPS: { layer?: Layer; key: DictKey; dot: string }[] = [
   { layer: "food", key: "food", dot: "var(--brick)" },
   { layer: "culture", key: "culture", dot: "var(--rani)" },
   { layer: "cinema", key: "movies", dot: "var(--turmeric)" },
+  { layer: "chains", key: "chains", dot: "var(--leaf)" },
 ];
 
 /** Filter the map pins; writes ?layer= so every CTA in the app can deep-link here. */
