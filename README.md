@@ -71,7 +71,7 @@ The full design and architecture notes live in [`CLAUDE.md`](CLAUDE.md).
 
 ## Data
 
-`src/data/places.ts` holds 110 curated spots from the project's master directory: food, film locations, theatres, culture, must-visits and gems. It covers hours (IST slots), closed days, ratings and review counts, dishes and films, and etiquette notes. `src/data/moods.ts` maps moods to hours of the day and matching spots.
+`src/data/places.ts` holds 121 curated spots from the project's master directory: food, film locations, theatres, culture, must-visits and gems. It covers hours (IST slots), closed days, ratings and review counts, dishes and films, and etiquette notes. `src/data/moods.ts` maps moods to hours of the day and matching spots.
 
 > **Before launch:** 29 pins were corrected against OpenStreetMap (Nov 2026). The rest are **hand-placed approximations** (usually within a couple of hundred metres). Spots without a specific address (citywide chains, generic late-night joints) have no pin. Ratings are representative baseline figures. Verify hours, closures and ticket prices before going live.
 

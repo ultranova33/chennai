@@ -61,6 +61,8 @@ export default function CityMap() {
   const params = useSearchParams();
   const focus = params.get("place");
   const layer = params.get("layer") as Layer | null;
+  const showParam = params.get("show");
+  const show = useMemo(() => (showParam ? showParam.split(",").filter(Boolean) : null), [showParam]);
   const when = parseWhen(params.get("when"));
 
   // Latest values for the once-bound map event handlers
@@ -73,14 +75,14 @@ export default function CityMap() {
     () => ({
       type: "FeatureCollection",
       features: places
-        .filter((p) => p.coords && (!layer || layersOf(p).includes(layer)))
+        .filter((p) => p.coords && (!layer || layersOf(p).includes(layer)) && (!show || show.includes(p.id)))
         .map((p) => ({
           type: "Feature" as const,
           geometry: { type: "Point" as const, coordinates: p.coords! },
           properties: { id: p.id, layer: layer ?? layersOf(p)[0] },
         })),
     }),
-    [layer],
+    [layer, show],
   );
 
   const openRef = useRef((p: Place) => {
@@ -141,6 +143,18 @@ export default function CityMap() {
   useEffect(() => {
     map.current?.setStyle(buildMapStyle(theme, pins, focus), { diff: true });
   }, [theme, pins, focus]);
+
+  // /?show=a,b,c → frame exactly those places
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !show?.length || focus) return;
+    const pts = show.map((id) => placeById(id)?.coords).filter((c): c is [number, number] => !!c);
+    if (!pts.length) return;
+    window.setTimeout(() => document.getElementById("city-map")?.scrollIntoView({ behavior: "smooth", block: "start" }), 80);
+    const lngs = pts.map((c) => c[0]);
+    const lats = pts.map((c) => c[1]);
+    m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 70, maxZoom: 15, duration: 900 });
+  }, [show, focus]);
 
   // Deep link: /?place=<id> → fly there and open its card
   useEffect(() => {

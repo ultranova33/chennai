@@ -4,6 +4,10 @@ import { FESTIVALS, type FestivalTheme } from "@/data/festivals";
 import type { Persona } from "@/lib/mascot";
 import type { Theme } from "@/lib/prefs";
 import { DAYS, isLateNight, istNow, openState, type Day, type IstNow } from "@/lib/time";
+import { mapHref } from "@/lib/mapLink";
+import { directionsHref } from "@/lib/links";
+import { FAQS, OTHER_CITIES, SMALLTALK, TAMIL_SCRIPT, TANGLISH, tamilPhrase } from "./knowledge";
+import { buildVocab, correctTypos, nearestNames } from "./fuzzy";
 
 /**
  * Anna/Akka brain: deterministic, no LLM, grounded only in src/data.
@@ -33,6 +37,14 @@ export type Query = {
   late: boolean;
   near: boolean;
   best: boolean;
+  /** "open at 7 am", "open on Sunday": the time/day the place must be open */
+  when?: { day?: Day; minutes?: number };
+  /** "top 3": how many to show */
+  limit?: number;
+  /** "list all", "how many": show names for the whole pool */
+  list?: boolean;
+  /** ids already shown, so "more" gives new ones */
+  exclude?: string[];
   plan?: PlanSpec;
   draft?: PlanDraft;
 };
@@ -42,7 +54,7 @@ export type PlanSpec = { day: Day; isToday: boolean; group: Group; size?: number
 export type PlanDraft = { group?: Group; size?: number; age?: number; day?: Day; isToday?: boolean; dayKnown: boolean; interests?: Interest[]; asking: "group" | "interests" | "day" };
 
 export type Card = { id: string; name: string; area: string; status?: string; open?: boolean; rating?: number; line: string; km?: number; pinned: boolean; slot?: string; when?: { day: Day; minutes: number } };
-export type ChatAction = { kind: "map"; placeId: string; label: string } | { kind: "link"; href: string; label: string };
+export type ChatAction = { kind: "map"; placeId: string; label: string } | { kind: "link"; href: string; label: string; external?: boolean };
 export type ChatEffect =
   | { kind: "theme"; value: Theme }
   | { kind: "persona"; value: Persona }
@@ -229,7 +241,10 @@ function extract(text: string): Extract {
     openNow: /\b(open now|right now|now open|open)\b/.test(text),
     late: /\b(late night|midnight|late|after 11|2 ?am|3 ?am)\b/.test(text),
     near: /\b(near me|nearby|close to me|around me|near by|closest|nearest)\b/.test(text),
-    best: /\b(best|top|famous|iconic|must try|popular|legendary)\b/.test(text),
+    best: /\b(best|top|famous|iconic|must try|popular|legendary|highest rated|best rated|top rated)\b/.test(text),
+    list: /\b(how many|list( of| all)?|all the|show all|show me all|every)\b/.test(text),
+    limit: readLimit(text),
+    when: readWhen(text),
   };
 
   let ask: Extract["ask"] = null;
@@ -243,7 +258,8 @@ function extract(text: string): Extract {
 }
 
 const hasFilters = (q: Query) => !!(q.dishes.length || q.kinds.length || q.moods.length || q.areas.length || q.anchor);
-const onlyModifiers = (e: Extract) => !hasFilters(e.q) && !e.named.length && !e.films.length && (e.q.openNow || e.q.near || e.q.veg || e.q.nonVeg || e.q.late || e.q.best);
+const onlyModifiers = (e: Extract) =>
+  !hasFilters(e.q) && !e.named.length && !e.films.length && !!(e.q.openNow || e.q.near || e.q.veg || e.q.nonVeg || e.q.late || e.q.best || e.q.when || e.q.limit || e.q.list);
 
 /* ───────────── geo + presentation ───────────── */
 
@@ -300,7 +316,7 @@ const V = {
 export function respond(input: string, ctx: Ctx): BotReply {
   const v = V[ctx.persona];
   const now = ctx.now ?? istNow();
-  const text = norm(input);
+  const text = prepare(input);
   const words = text.trim().split(" ").filter(Boolean);
 
   if (!words.length) return { text: `Sollu ${v.buddy}, what are you in the mood for?`, chips: STARTER_CHIPS };
@@ -341,12 +357,9 @@ export function respond(input: string, ctx: Ctx): BotReply {
   // 2. Small talk + help
   if (words.length <= 3 && /^\s*(hi+|hey|hello|vanakkam|yo|hai|hola)\b/.test(text))
     return { text: `Vanakkam ${v.buddy}! Tell me a dish, a mood or a place. I'll find it on the map.`, chips: STARTER_CHIPS };
-  if (/\b(thanks|thank you|nandri|tq|thx)\b/.test(text)) return { text: `Nandri ellam venam ${v.buddy}, enjoy Chennai!` };
-  if (/\b(help|what can you do|how does this work)\b/.test(text))
-    return {
-      text: `Ask me like a friend: "ghee roast in Mylapore", "midnight biryani near me", "quiet place to read", "where was Vikram shot", "Kapali dress code". Add "open now", "veg" or "near me" any time.`,
-      chips: STARTER_CHIPS,
-    };
+  if (/\b(thanks|thank you|nandri|tq|thx)\b/.test(text) && !tamilPhrase(text)) return { text: `Nandri ellam venam ${v.buddy}, enjoy Chennai!` };
+  const small = SMALLTALK.find((st) => st.test.test(text));
+  if (small) return { text: small.reply(v.buddy, Math.floor(now.minutes / 60)), chips: small.chips };
 
   // 2a. Festivals (works any time of year): what it's like here + where to go
   const festival = Object.values(FESTIVALS).find((fe) => fe.words.some((w) => has(text, w)));
@@ -356,8 +369,41 @@ export function respond(input: string, ctx: Ctx): BotReply {
   const star = STARS.find((st) => st.aliases.some((a) => has(text, a)));
   if (star) return fanTrail(star, text, now, v.buddy);
 
+  // 2b2. Tamil phrase helper: "how do I say thank you in Tamil"
+  const phrase = tamilPhrase(text);
+  if (phrase)
+    return {
+      text: `"${phrase.word}" is "${phrase.say}" (${phrase.ta}) in Tamil. Say it with a smile, ${v.buddy}!`,
+      chips: ["More Tamil phrases", "Ghee roast"],
+    };
+  if (/\b(more tamil phrases|tamil phrases)\b/.test(text)) {
+    const f = FAQS.find((x) => x.id === "language")!;
+    return { text: f.text(v.buddy, ctx.persona === "anna" ? "Anna" : "Akka"), chips: f.chips };
+  }
+
+  // 2b3. Places outside the guide, and people's homes
+  const city = OTHER_CITIES.find((c) => has(text, c));
+  if (city && !places.some((p) => hasAny(text, [p.name.en.toLowerCase()])))
+    return {
+      text: `I only know Chennai and the ECR down to Mahabalipuram, ${v.buddy}. ${/pondi|puducherry|pondy/.test(city) ? "Pondicherry is a popular day trip down the ECR, but that's beyond my map. " : ""}Want ideas for Chennai instead?`,
+      chips: ["Surprise me", "Plan a day out", "Midnight biryani"],
+    };
+  if (/\bwhere (does|do|is)\b.*\b(live|lives|staying|stays|house|home)\b/.test(text) && !/\b(i|we)\b.*\b(stay|live)\b/.test(text))
+    return { text: `I don't share where people live, ${v.buddy}, only public places. Ask me for food, temples, films or a day plan instead.`, chips: STARTER_CHIPS };
+
+  // 2b4. FAQs: durable general answers (skipped when the message is really a place/dish search)
+  const early = extract(text);
+  const specific = early.named.length || early.q.dishes.length || early.films.length;
+  const faq = FAQS.find((x) => x.test.test(text) && (!specific || x.id === "suggest" || x.id === "swim"));
+  if (faq)
+    return {
+      text: faq.text(v.buddy, ctx.persona === "anna" ? "Anna" : "Akka"),
+      chips: faq.chips,
+      actions: faq.link ? [{ kind: "link", href: faq.link.href, label: faq.link.label, external: true }] : undefined,
+    };
+
   // 2c. "I'm bored / where do we go on Sunday / 5 friends" → a day-out plan
-  const planReply = maybePlan(text, ctx, now, v);
+  const planReply = early.named.length && ctx.prev?.draft ? null : maybePlan(text, ctx, now, v);
   if (planReply) return planReply;
 
   // 3. Understand
@@ -374,10 +420,22 @@ export function respond(input: string, ctx: Ctx): BotReply {
     };
   }
   const followUp = !!ctx.prev && onlyModifiers(e);
-  if (followUp) q = { ...ctx.prev!, ...pickMods(e.q) };
+  if (followUp) q = { ...ctx.prev!, ...pickMods(e.q), exclude: undefined };
 
   // The place we were just talking about, for "Timings?", "Food nearby", "Dress code"
   const prevAnchor = !e.named.length && ctx.prev?.anchor ? places.find((p) => p.id === ctx.prev!.anchor) : undefined;
+
+  // 3b. Directions, "is X open on Sunday", "X vs Y", "more", "surprise me"
+  const target = e.named.length ? places.find((p) => p.id === e.named[0]) : prevAnchor;
+  if (DIRECTIONS.test(text) && target) return directionsReply(target, v.buddy);
+  if (e.named.length === 2 && COMPARE.test(text)) return compareReply(places.find((p) => p.id === e.named[0])!, places.find((p) => p.id === e.named[1])!, now, v.buddy);
+  if (target && OPEN_Q.test(text) && !hasFilters(q) && !followUp) return openAnswer(target, e.q.when, now, v.buddy);
+  if (SURPRISE.test(text)) return surprise(text, ctx, now, v);
+  let moreMode = false;
+  if (MORE.test(text) && ctx.prev && !ctx.prev.plan && !ctx.prev.draft && (hasFilters(ctx.prev) || ctx.prev.exclude?.length)) {
+    q = { ...ctx.prev };
+    moreMode = true;
+  }
 
   // 4. Attribute questions about one named (or just-discussed) place
   if (e.named.length === 1 && e.ask && !hasFilters(q)) return attribute(places.find((p) => p.id === e.named[0])!, e.ask, now, v.buddy);
@@ -415,7 +473,16 @@ export function respond(input: string, ctx: Ctx): BotReply {
   // "Something nearby" / "Food nearby" right after a place → search around that place
   if (prevAnchor && /\b(nearby|near by|around|close by|near)\b/.test(text) && !/\bnear me\b/.test(text)) q = { ...q, anchor: prevAnchor.id, near: false };
 
-  if (!hasFilters(q) && !q.late && !q.best) return fallback(v);
+  const vagueFood =
+    q.kinds.length === 1 && q.kinds[0] === "food" && !q.dishes.length && !q.moods.length && !q.areas.length && !q.anchor &&
+    !q.openNow && !q.near && !q.veg && !q.nonVeg && !q.late && !q.best && !q.when && !q.list && !q.limit && !followUp && !moreMode;
+  if (vagueFood)
+    return {
+      text: `What are you craving, ${v.buddy}? Pick one below, or tell me a dish, a mood or an area.`,
+      chips: ["Heritage tiffin", "Biryani", "Beachside street food", "Something sweet", "Filter coffee", "Midnight biryani"],
+    };
+
+  if (!hasFilters(q) && !q.late && !q.best && !q.when) return fallback(v, text);
 
   // 7. Filter → relax → rank
   const anchorPlace = q.anchor ? places.find((p) => p.id === q.anchor) : undefined;
@@ -440,9 +507,13 @@ export function respond(input: string, ctx: Ctx): BotReply {
     pool = filter({ ...q, veg: false, areas: [], openNow: false }, now, center);
     if (pool.length) relaxed.push("no veg match, these are the closest");
   }
-  if (!pool.length) return { text: `${v.hmm} I couldn't find ${describe(q, []) || "that"} in my list yet.`, chips: STARTER_CHIPS, query: q };
+  if (!pool.length)
+    return moreMode
+      ? { text: `That's everything I have for that, ${v.buddy}. Want to try something else?`, chips: STARTER_CHIPS, query: { ...q, exclude: undefined } }
+      : { text: `${v.hmm} I couldn't find ${describe(q, []) || "that"} in my list yet.`, chips: STARTER_CHIPS, query: q };
 
-  const ranked = rank(pool, q, now, ctx.theme, center).slice(0, 4);
+  const full = rank(pool, q, now, ctx.theme, center);
+  const ranked = full.slice(0, q.limit ?? (q.list ? 6 : 4));
   const top = ranked.find((p) => p.coords) ?? ranked[0];
   const lead = v.picks[Math.abs(hash(text)) % v.picks.length];
   const what = describe(q, []);
@@ -454,12 +525,22 @@ export function respond(input: string, ctx: Ctx): BotReply {
   if (ranked.some((p) => p.category === "food") && !q.veg && !q.nonVeg) chips.push("Veg only");
   if (chips.length < 3) chips.push(ranked[0].category === "food" ? "Something sweet" : "Food nearby");
 
+  const intro = what ? (/^(in|near) /.test(what) ? `${what[0].toUpperCase()}${what.slice(1)}: ` : `For ${what}: `) : "";
+  const note = relaxed.length ? ` Note: ${relaxed[0]}.` : "";
+  const listText = q.list
+    ? `${full.length} ${full.length === 1 ? "spot" : "spots"}${what ? ` for ${what}` : ""}: ${full.slice(0, 14).map((p) => p.name.en).join(", ")}${full.length > 14 ? `, and ${full.length - 14} more` : ""}.${note}`
+    : null;
+  const mappable = full.filter((p) => p.coords).map((p) => p.id).slice(0, 40);
+  const showAll: ChatAction[] = mappable.length > 1 ? [{ kind: "link", href: mapHref({ show: mappable }), label: `Show all ${mappable.length} on the map` }] : [];
+  if (full.length > ranked.length) chips.splice(0, 0, "More");
+
   return {
-    text: `${lead} ${what ? (/^(in|near) /.test(what) ? `${what[0].toUpperCase()}${what.slice(1)}: ` : `For ${what}: `) : ""}${top.name.en} in ${top.area}${st ? ` (${st.label.toLowerCase()})` : ""}.${relaxed.length ? ` Note: ${relaxed[0]}.` : ""}`,
+    text: listText ?? `${lead} ${intro}${top.name.en} in ${top.area}${st ? ` (${st.label.toLowerCase()})` : ""}.${note}`,
     cards: ranked.map((p) => card(p, now, center)),
+    actions: showAll.length ? showAll : undefined,
     effects: top.coords ? [{ kind: "focus", placeId: top.id }] : [],
-    chips: chips.slice(0, 3),
-    query: q,
+    chips: chips.slice(0, 4),
+    query: { ...q, exclude: [...(q.exclude ?? []), ...ranked.map((p) => p.id)] },
   };
 }
 
@@ -474,6 +555,9 @@ function pickMods(m: Query): Partial<Query> {
   if (m.nonVeg) out.nonVeg = true;
   if (m.late) out.late = true;
   if (m.best) out.best = true;
+  if (m.when) out.when = m.when;
+  if (m.limit) out.limit = m.limit;
+  if (m.list) out.list = true;
   return out;
 }
 
@@ -488,7 +572,12 @@ function filter(q: Query, now: IstNow, center: LatLng | null, radiusKm = 3.5): P
     if (q.veg && !p.veg) return false;
     if (q.nonVeg && (p.category !== "food" || p.veg)) return false;
     if (q.late && !(isLateNight(p.hours) || tag(p, "late", "night") || p.moods?.includes("midnight-biryani"))) return false;
-    if (q.openNow && openState(p.hours, p.closed, now)?.open !== true) return false;
+    if (q.exclude?.includes(p.id)) return false;
+    if (q.when) {
+      const day = q.when.day ?? now.day;
+      const minutes = q.when.minutes ?? (q.when.day && q.when.day !== now.day ? 720 : now.minutes);
+      if (openState(p.hours, p.closed, { day, minutes })?.open !== true) return false;
+    } else if (q.openNow && openState(p.hours, p.closed, now)?.open !== true) return false;
     return true;
   });
 }
@@ -532,9 +621,15 @@ function attribute(p: Place, ask: NonNullable<Extract["ask"]>, now: IstNow, budd
   }
 }
 
-function fallback(v: (typeof V)[Persona]): BotReply {
+function fallback(v: (typeof V)[Persona], text = ""): BotReply {
+  const maybe = nearestNames(text, NAMES, 3).map((id) => places.find((p) => p.id === id)!.name.en);
+  if (maybe.length)
+    return {
+      text: `${v.hmm} Did you mean ${maybe.join(", ")}? Or try a dish ("ghee roast"), a mood ("rainy evening") or a film ("where was Vaali shot").`,
+      chips: [...maybe, "Surprise me"].slice(0, 4),
+    };
   return {
-    text: `${v.hmm} Try a dish ("ghee roast"), a mood ("rainy evening"), a place ("Kapali timings") or a film ("where was Vaali shot").`,
+    text: `${v.hmm} Try a dish ("ghee roast"), a mood ("rainy evening"), a place ("Kapali timings"), a plan ("bore adikudhu") or "surprise me".`,
     chips: STARTER_CHIPS,
   };
 }
@@ -897,5 +992,141 @@ function festivalReply(fe: FestivalTheme, now: IstNow, buddy: string): BotReply 
     cards: picks.map((p) => card(p, now)),
     effects: picks[0] ? [{ kind: "focus", placeId: picks[0].id }] : [],
     chips: [...moods.map((m) => m.en), "Plan a day out"].slice(0, 4),
+  };
+}
+
+
+/* ───────────── Input preparation: Tamil script, Tanglish, typo repair ───────────── */
+
+let vocabCache: ReturnType<typeof buildVocab> | null = null;
+function vocab() {
+  if (vocabCache) return vocabCache;
+  const words = new Set<string>();
+  const add = (s: string) => norm(s).trim().split(" ").forEach((w) => w && words.add(w));
+  NAMES.forEach((n) => add(n.key));
+  Object.values(DISHES).flat().forEach(add);
+  Object.values(KINDS).forEach((k) => k.words.forEach(add));
+  Object.values(AREAS).flat().forEach(add);
+  MOODS.forEach((m) => m.words.forEach(add));
+  Object.values(FESTIVALS).forEach((fe) => fe.words.forEach(add));
+  STARS.forEach((st) => st.aliases.forEach(add));
+  FILMS.forEach((fm) => add(fm.key));
+  ["biryani", "restaurant", "directions", "temples", "beaches", "churches", "mosques", "theatres", "recommend", "suggest", "surprise", "tiffin", "veg", "vegetarian", "closed", "yesterday", "tomorrow", "compare", "timings", "famous", "popular", "nearest", "nearby"].forEach(add);
+  vocabCache = buildVocab(words);
+  return vocabCache;
+}
+
+/** Raw message → normalised text with Tamil/Tanglish mapped to English and typos repaired. */
+function prepare(input: string): string {
+  const raw = input.toLowerCase();
+  const extra: string[] = [];
+  for (const [ta, en] of Object.entries(TAMIL_SCRIPT)) if (raw.includes(ta)) extra.push(en);
+  let text = norm(raw + " " + extra.join(" "));
+  // Tanglish words → English, appended so the original stays too
+  const add: string[] = [];
+  for (const tok of text.trim().split(" ")) if (TANGLISH[tok]) add.push(TANGLISH[tok]);
+  if (add.length) text = norm(text + " " + add.join(" "));
+  const { vocab: v, byFirst } = vocab();
+  return ` ${correctTypos(text.trim(), v, byFirst)} `;
+}
+
+/* ───────────── Time, day and "top N" parsing ───────────── */
+
+const DAY_NAMES: Record<string, Day> = { sunday: "sun", monday: "mon", tuesday: "tue", wednesday: "wed", thursday: "thu", friday: "fri", saturday: "sat" };
+
+function readLimit(text: string): number | undefined {
+  const words: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+  const m = text.match(/\b(?:top|best|first)\s+(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b/) ?? text.match(/\b(\d{1,2}|two|three|four|five|six|seven|eight|nine|ten)\s+(?:best|top|good|great)\b/);
+  if (!m) return undefined;
+  const n = Number(m[1]) || words[m[1]];
+  return n && n >= 1 && n <= 12 ? n : undefined;
+}
+
+function readWhen(text: string): Query["when"] {
+  const t = text.match(/\b(?:at|after|around|by|before|from)\s+(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/);
+  const named = text.match(/\b(?:at|after|around)\s+(noon|midnight)\b/);
+  const dayWord = Object.keys(DAY_NAMES).find((w) => has(text, w));
+  let minutes: number | undefined;
+  if (t) {
+    const h = Number(t[1]) % 12;
+    minutes = (h + (t[3] === "pm" ? 12 : 0)) * 60 + Number(t[2] ?? 0);
+  } else if (named) minutes = named[1] === "noon" ? 720 : 0;
+  const dayOk = dayWord && /\b(open|closed|available|serving|timings?)\b/.test(text);
+  if (minutes === undefined && !dayOk) return undefined;
+  return { day: dayOk ? DAY_NAMES[dayWord!] : undefined, minutes };
+}
+
+const fmtMin = (m: number) => {
+  const h = Math.floor(m / 60) % 24;
+  const mm = m % 60;
+  return `${h % 12 || 12}${mm ? `:${String(mm).padStart(2, "0")}` : ""} ${h < 12 ? "AM" : "PM"}`;
+};
+const DAY_FULL: Record<Day, string> = { sun: "Sunday", mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday" };
+
+/* ───────────── Directions, open-at, compare, surprise ───────────── */
+
+const DIRECTIONS = /\b(how (do|can|should) (i|we) (get|reach|go)|how to (get|reach|go)|directions?|route to|way to|navigate to|take me to|go to|reach)\b/;
+const COMPARE = /\b(vs|versus|or|better|compare|compared|comparison|difference between|which is)\b/;
+const OPEN_Q = /\b(is|are|was|will|does|do)\b.*\b(open|closed|close|available)\b|\bopen (on|at|now|today|tomorrow|till|until)\b|\bclosed (on|today|now)\b|\bwhat time (does|do)\b.*\b(open|close)\b/;
+const SURPRISE = /\b(surprise me|surprise|random|you decide|suggest something|dealers choice|pick for me|choose for me|anything is fine)\b/;
+const MORE = /^\s*(more|show more|more options|more please|another( one)?|next( one)?|others?|any other(s)?|something else|different (one|place)|one more|more places)\s*$/;
+
+function directionsReply(p: Place, buddy: string): BotReply {
+  return {
+    text: `Here's the way to ${p.name.en}, ${buddy}. The red Directions button opens Google Maps and routes you from wherever you are.`,
+    cards: [card(p, istNow())],
+    actions: [{ kind: "link", href: directionsHref(p), label: "Open directions in Google Maps", external: true }],
+    effects: p.coords ? [{ kind: "focus", placeId: p.id }] : [],
+    chips: ["Timings", "Something nearby"],
+    query: { ...emptyQuery(), anchor: p.id },
+  };
+}
+
+function openAnswer(p: Place, when: Query["when"], now: IstNow, buddy: string): BotReply {
+  const day = when?.day ?? now.day;
+  const minutes = when?.minutes ?? (when?.day && when.day !== now.day ? 720 : now.minutes);
+  const st = openState(p.hours, p.closed, { day, minutes });
+  const label = when ? `${when.day ? `on ${DAY_FULL[day]}` : ""}${when.minutes !== undefined ? ` at ${fmtMin(minutes)}` : ""}`.trim() : "right now";
+  const text = st
+    ? `${p.name.en} is ${st.open ? "open" : "closed"} ${label}${st.open ? "" : ""}. ${st.label}. Usual hours: ${p.hoursText}.`
+    : `I don't have fixed hours for ${p.name.en}, ${buddy}: ${p.hoursText}. Check before you go.`;
+  return { text, cards: [card(p, { day, minutes })], effects: p.coords ? [{ kind: "focus", placeId: p.id }] : [], chips: ["Timings", "Directions", "Something nearby"], query: { ...emptyQuery(), anchor: p.id } };
+}
+
+function compareReply(a: Place, b: Place, now: IstNow, buddy: string): BotReply {
+  const line = (p: Place) => {
+    const st = openState(p.hours, p.closed, now);
+    return `${p.name.en}: ${p.rating ? `★ ${p.rating.toFixed(1)} (${(p.reviews ?? 0).toLocaleString("en-IN")} reviews), ` : ""}${p.hoursText}${st ? `, ${st.label.toLowerCase()} now` : ""}.`;
+  };
+  const ba = bayes(a);
+  const bb = bayes(b);
+  const sa = openState(a.hours, a.closed, now)?.open;
+  const sb = openState(b.hours, b.closed, now)?.open;
+  const bits: string[] = [];
+  if (a.rating && b.rating && Math.abs(ba - bb) > 0.03) bits.push(`${ba > bb ? a.name.en : b.name.en} edges it on ratings`);
+  if (sa !== undefined && sb !== undefined && sa !== sb) bits.push(`only ${sa ? a.name.en : b.name.en} is open right now`);
+  if (a.items?.length && b.items?.length) bits.push(`go to ${a.name.en} for ${a.items[0]}, ${b.name.en} for ${b.items[0]}`);
+  return {
+    text: `${line(a)} ${line(b)}${bits.length ? ` Verdict, ${buddy}: ${bits.join("; ")}.` : ""}`,
+    cards: [card(a, now), card(b, now)],
+    effects: a.coords ? [{ kind: "focus", placeId: a.id }] : [],
+    chips: ["Timings", "Surprise me"],
+  };
+}
+
+function surprise(text: string, ctx: Ctx, now: IstNow, v: (typeof V)[Persona]): BotReply {
+  const seen = new Set(ctx.prev?.exclude ?? []);
+  const pool = places.filter((p) => p.coords && p.hours && !seen.has(p.id));
+  const open = pool.filter((p) => openState(p.hours, p.closed, now)?.open);
+  const from = open.length ? open : pool.length ? pool : places.filter((p) => p.coords);
+  const seed = Math.abs(hash(text + seen.size + now.minutes));
+  const pick = [...from].sort((a, b) => bayes(b) + ((Math.abs(hash(String(seed) + b.id)) % 100) / 100) * 1.4 - (bayes(a) + ((Math.abs(hash(String(seed) + a.id)) % 100) / 100) * 1.4))[0];
+  const st = openState(pick.hours, pick.closed, now);
+  return {
+    text: `Surprise, ${v.buddy}! ${pick.name.en} in ${pick.area}${st ? ` (${st.label.toLowerCase()})` : ""}. ${lineFor(pick)}`,
+    cards: [card(pick, now)],
+    effects: [{ kind: "focus", placeId: pick.id }],
+    chips: ["Another surprise", "Directions", "Open now"],
+    query: { ...emptyQuery(), anchor: pick.id, exclude: [...seen, pick.id] },
   };
 }

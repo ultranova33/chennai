@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Akka, Anna } from "./art/Mascots";
 import { closeChat, openChat, setPersona, useMascot, type Persona } from "@/lib/mascot";
@@ -302,6 +303,32 @@ export default function Mascot() {
                         <ResultCard key={c.id} c={c} onPick={focusPlace} />
                       ))}
                       {msg.reply.cards.length > 1 && msg.reply.cards.every((c) => c.slot) && <SharePlan cards={msg.reply.cards} />}
+                    </div>
+                  )}
+                  {!!msg.reply?.actions?.length && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {msg.reply.actions.map((a) =>
+                        a.kind !== "link" ? null : a.external ? (
+                          <a
+                            key={a.label}
+                            href={a.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="text-[13px] px-3 py-1.5 border-[1.5px] border-ink bg-turmeric text-[#2E1D10] font-display uppercase tracking-[0.12em] shadow-[2px_2px_0_var(--ink)]"
+                          >
+                            {a.label}
+                          </a>
+                        ) : (
+                          <Link
+                            key={a.label}
+                            href={a.href}
+                            onClick={() => closeChat()}
+                            className="text-[13px] px-3 py-1.5 border-[1.5px] border-ink bg-turmeric text-[#2E1D10] font-display uppercase tracking-[0.12em] shadow-[2px_2px_0_var(--ink)]"
+                          >
+                            {a.label}
+                          </Link>
+                        ),
+                      )}
                     </div>
                   )}
                   {!!msg.reply?.chips?.length && (

@@ -18,11 +18,22 @@ const CHIPS: { layer?: Layer; key: DictKey; dot: string }[] = [
 /** Filter the map pins; writes ?layer= so every CTA in the app can deep-link here. */
 export default function MapLayerChips() {
   const t = useT();
-  const current = useSearchParams().get("layer");
+  const params = useSearchParams();
+  const current = params.get("layer");
+  const showCount = params.get("show")?.split(",").filter(Boolean).length ?? 0;
   return (
     <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+      {showCount > 0 && (
+        <Link
+          href="/"
+          scroll={false}
+          className="shrink-0 flex items-center gap-2 px-3 py-1 border-[1.5px] border-ink bg-turmeric text-[#2E1D10] font-display uppercase text-[12px] tracking-[0.14em]"
+        >
+          Showing {showCount} places <span aria-hidden="true">✕</span>
+        </Link>
+      )}
       {CHIPS.map((c) => {
-        const active = (c.layer ?? null) === current;
+        const active = showCount === 0 && (c.layer ?? null) === current;
         return (
           <Link
             key={c.key}
