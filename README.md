@@ -1,4 +1,4 @@
-# CHENNAI · சென்னை
+# CHENNAI · சென்னை - https://chennai-madras-tn.vercel.app/
 
 **A one-stop, clutter-free field guide to Chennai** for tourists and residents: a live city map, must-visits and hidden gems, an iconic-food recommender, a culture hub, a Kollywood dashboard, and two local guides, **Anna** and **Akka**, who answer in Tanglish and fly the map to the answer.
 
@@ -101,7 +101,7 @@ npm run lint
 Requires Node 20+.
 
 ## Deploy
-
+**DEPLOYMENT LINK** : https://chennai-madras-tn.vercel.app/
 Built for **Vercel**: import the GitHub repo with the default Next.js settings. No environment variables are needed.
 
 ---
