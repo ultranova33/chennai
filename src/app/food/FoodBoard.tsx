@@ -83,7 +83,7 @@ export default function FoodBoard() {
         script="pasikudha?"
         title={lang === "ta" ? "உணவு" : "Eat like Madras"}
         tamil="இட்லி முதல் நள்ளிரவு பிரியாணி வரை"
-        intro={`${food.length} iconic spots and not a single chain: heritage tiffin, military messes, midnight biryani, beachside bajji and the cafés locals actually go to.`}
+        intro={`${food.length} iconic spots, plus the big chains below: heritage tiffin, military messes, midnight biryani, beachside bajji and the cafés locals actually go to.`}
         field="#B23A22"
         art={<BananaLeafMeal className="w-full h-auto" />}
       >

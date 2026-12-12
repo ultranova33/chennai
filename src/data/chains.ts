@@ -400,6 +400,18 @@ export const CHAINS: Chain[] = [
   ]
  },
  {
+  "id": "california-burrito",
+  "name": "California Burrito",
+  "kind": "Burritos and Tex-Mex",
+  "veg": false,
+  "aliases": [
+   "cali burrito",
+   "california burrito",
+   "burrito",
+   "burritos"
+  ]
+ },
+ {
   "id": "loiee",
   "name": "Loiee",
   "kind": "Cafe and desserts",
@@ -728,6 +740,7 @@ const RAW: B[] = [
  ["royal-sandwich",80.25336,13.0338,"Alwarpet","09:30-21:30"],
  ["royal-sandwich",80.25031,13.02909,"RA Puram",null],
  ["royal-sandwich",80.24101,13.01715,"Kotturpuram",null],
+ ["california-burrito",80.13898,12.94934,"Chromepet",null],
  ["loiee",80.19973,12.9936,"Alandur",null],
  ["loiee",80.14871,12.96823,"Pallavaram",null],
  ["loiee",80.14963,12.92251,"Chennai",null],

@@ -12,7 +12,7 @@ Built with Next.js 16, React 19, Tailwind v4 and MapLibre. No backend, no API ke
 |---|---|
 | **Home** `/` | "Right now in Chennai": an ask bar and live mood tickets chosen for the current hour (IST). Below it, a sticky, hand-styled live map with clustered pins and layer filters, plus five stamp doorways into the dashboards. |
 | **Explore** `/explore` | Must-visits vs hidden gems (`?tab=must-visit` / `?tab=hidden-gems`), with Open now and Near me. |
-| **Food** `/food` | 52 iconic spots, no chains. Craving search, mood picker, Open now / Veg only / Near me, ranked by a multi-attribute score. |
+| **Food** `/food` | Curated iconic spots plus 40 chains and their OpenStreetMap branches. Craving search, mood picker, Open now / Veg only / Near me, ranked by a multi-attribute score. |
 | **Culture** `/culture` | Temples, churches, mosques, dance and music, arts and heritage, with live timings and "Before you go" etiquette. |
 | **Cinema** `/movies` | A film-strip history, legends, iconic theatres (FDFS badges) and shooting spots you can search by film title. |
 
