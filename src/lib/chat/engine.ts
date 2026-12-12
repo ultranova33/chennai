@@ -363,6 +363,16 @@ export function respond(input: string, ctx: Ctx): BotReply {
   // 3. Understand
   const e = extract(text);
   let q = e.q;
+  // "Jagannath temple in Kovalam": repeating the named place's own area or type isn't a new filter
+  if (e.named.length === 1 && !q.dishes.length && !/\b(near|nearby|around|close to|next to|beside)\b/.test(text)) {
+    const np = places.find((p) => p.id === e.named[0])!;
+    q = {
+      ...q,
+      areas: q.areas.filter((ar) => !hasAny(norm(np.area), AREAS[ar])),
+      kinds: q.kinds.filter((k) => !KINDS[k].test(np)),
+      moods: q.moods.filter((m) => !MOODS.find((x) => x.id === m)!.match(np)),
+    };
+  }
   const followUp = !!ctx.prev && onlyModifiers(e);
   if (followUp) q = { ...ctx.prev!, ...pickMods(e.q) };
 
@@ -370,7 +380,7 @@ export function respond(input: string, ctx: Ctx): BotReply {
   const prevAnchor = !e.named.length && ctx.prev?.anchor ? places.find((p) => p.id === ctx.prev!.anchor) : undefined;
 
   // 4. Attribute questions about one named (or just-discussed) place
-  if (e.named.length === 1 && e.ask && !hasFilters(e.q)) return attribute(places.find((p) => p.id === e.named[0])!, e.ask, now, v.buddy);
+  if (e.named.length === 1 && e.ask && !hasFilters(q)) return attribute(places.find((p) => p.id === e.named[0])!, e.ask, now, v.buddy);
   if (prevAnchor && e.ask && !hasFilters(e.q)) return attribute(prevAnchor, e.ask, now, v.buddy);
 
   // 5. Films → where they were shot
@@ -422,6 +432,10 @@ export function respond(input: string, ctx: Ctx): BotReply {
     pool = filter({ ...q, areas: [], openNow: false }, now, center);
     if (pool.length) relaxed.push(`nothing in ${q.areas.map(title).join(" / ")}, but these are close matches`);
   }
+  if (!pool.length && q.anchor) {
+    pool = filter({ ...q, openNow: false }, now, center, 20);
+    if (pool.length) relaxed.push(`nothing within 3.5 km, so these are the closest`);
+  }
   if (!pool.length && q.veg) {
     pool = filter({ ...q, veg: false, areas: [], openNow: false }, now, center);
     if (pool.length) relaxed.push("no veg match, these are the closest");
@@ -441,7 +455,7 @@ export function respond(input: string, ctx: Ctx): BotReply {
   if (chips.length < 3) chips.push(ranked[0].category === "food" ? "Something sweet" : "Food nearby");
 
   return {
-    text: `${lead} ${what ? `For ${what}: ` : ""}${top.name.en} in ${top.area}${st ? ` (${st.label.toLowerCase()})` : ""}.${relaxed.length ? ` Note: ${relaxed[0]}.` : ""}`,
+    text: `${lead} ${what ? (/^(in|near) /.test(what) ? `${what[0].toUpperCase()}${what.slice(1)}: ` : `For ${what}: `) : ""}${top.name.en} in ${top.area}${st ? ` (${st.label.toLowerCase()})` : ""}.${relaxed.length ? ` Note: ${relaxed[0]}.` : ""}`,
     cards: ranked.map((p) => card(p, now, center)),
     effects: top.coords ? [{ kind: "focus", placeId: top.id }] : [],
     chips: chips.slice(0, 3),
@@ -463,10 +477,10 @@ function pickMods(m: Query): Partial<Query> {
   return out;
 }
 
-function filter(q: Query, now: IstNow, center: LatLng | null): Place[] {
+function filter(q: Query, now: IstNow, center: LatLng | null, radiusKm = 3.5): Place[] {
   return places.filter((p) => {
     if (q.anchor && p.id === q.anchor) return false;
-    if (q.anchor && center && (!p.coords || km(center, p.coords) > 3.5)) return false;
+    if (q.anchor && center && (!p.coords || km(center, p.coords) > radiusKm)) return false;
     if (q.dishes.length && (p.category !== "food" || !q.dishes.some((d) => hasAny(placeText.get(p.id)!, DISHES[d])))) return false;
     if (q.kinds.length && !q.kinds.some((k) => KINDS[k].test(p))) return false;
     if (q.moods.length && !q.moods.some((m) => MOODS.find((x) => x.id === m)!.match(p))) return false;
